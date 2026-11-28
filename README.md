@@ -64,6 +64,7 @@ São **userscripts** para a extensão Tampermonkey. Eles rodam **no seu navegado
 | 🖨️ | **PDF HOC Derma (Timbrador)** | Aplica o cabeçalho e o rodapé HOC Derma em **qualquer PDF**, encaixa o conteúdo sozinho e exporta um PDF com texto selecionável. O arquivo não sai do computador. |
 | 💼 | **Propostas HOC Derma** | Botão **Imprimir HOC Derma** na proposta do prontuário: editor com prévia A4, descrição de cada procedimento, valores editáveis só para a impressão e timbrado HOC Derma. |
 | 📋 | **Gastos para Excel** | Na linha do tempo do prontuário, botão **Copiar para Excel** em cada registro de gasto: copia só os itens com quantidade (Item e Qtde), sem dados do paciente. Já vem com o Core. |
+| 🧬 | **Copiar Registro Cirúrgico** | No formulário **REGISTROS CIRÚRGICOS DE ENFERMAGEM**, botão **Copiar de outro paciente** ao lado esquerdo de **Logs**: você informa o ID do paciente que tem os dados e ele preenche a tabela (PROCEDIMENTO até ENFERMEIRO RT) e os textos (sinais vitais, evoluções e assinatura), mantendo nome, prontuário, nascimento, data e convênio do paciente atual. Já vem com o Core. |
 | 🔁 | **Reaplicar Permissões** | No cadastro de funcionário (aba Permissões), botão ao lado do histórico de permissões que **reaplica a regra que a pessoa já tem** (a do check verde), com confirmação. Também faz **backup, comparação e restauração dos modelos de permissão** (regras predefinidas), com prévia e conferência. Já vem com o Core. |
 | 🔄 | **Atualiza sozinho** | Instalando só o Core, uma versão nova chega a todos os computadores em até cerca de 1 hora. Sem internet, roda a última cópia guardada. |
 
@@ -78,11 +79,12 @@ São **userscripts** para a extensão Tampermonkey. Eles rodam **no seu navegado
 
 | Script | Para que serve | Versão | Instalar |
 | :--- | :--- | :---: | :--- |
-| 🚀 **Core** (`core.user.js`) | Injetor: baixa a Suite do GitHub, guarda em cache e executa. É o **único** que você precisa instalar para ter a Suite, o Timbrador, as Propostas, o Gastos para Excel e o Reaplicar Permissões. | 1.1.9.0 | [instalar](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/core.user.js) |
-| 🧩 **Suite principal** (`VERIFICAR-DR-EXAMES.user.js`) | Contador do DR. EXAMES, especialidade e dilatação, engrenagem, limpeza da tela, atalho para o prontuário e entrada com sessão ocupada. | 4.9.19.0 | carregada pelo Core ([avulsa](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/VERIFICAR-DR-EXAMES.user.js)) |
+| 🚀 **Core** (`core.user.js`) | Injetor: baixa a Suite do GitHub, guarda em cache e executa. É o **único** que você precisa instalar para ter a Suite, o Timbrador, as Propostas, o Gastos para Excel, o Copiar Registro Cirúrgico e o Reaplicar Permissões. | 1.2.6.0 | [instalar](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/core.user.js) |
+| 🧩 **Suite principal** (`VERIFICAR-DR-EXAMES.user.js`) | Contador do DR. EXAMES, especialidade e dilatação, engrenagem, limpeza da tela, atalho para o prontuário e entrada com sessão ocupada. | 4.9.20.0 | carregada pelo Core ([avulsa](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/VERIFICAR-DR-EXAMES.user.js)) |
 | 🖨️ **PDF HOC Derma** (`hoc-derma-stamping-tool.user.js`) | Janela que aplica o timbrado HOC Derma em qualquer PDF, ajusta o encaixe e exporta ou imprime. | 3.1.0 | carregado pela Suite ([avulso](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-derma-stamping-tool.user.js)) |
 | 💼 **Propostas HOC Derma** (`hoc-derma-propostas.user.js`) | Botão **Imprimir HOC Derma** na proposta do prontuário, com editor e folha A4 timbrada, e botão **Gerenciar descrições** (adicionar/editar/excluir descrições, com backup). | 1.4.10 | carregado pela Suite ([avulso](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-derma-propostas.user.js)) |
 | 📋 **HOC Gastos para Excel** (`hoc-gastos-excel.user.js`) | Botão **📋 Copiar para Excel** nos registros de gasto da linha do tempo do prontuário. | 1.1.0 | carregado pela Suite ([avulso](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-gastos-excel.user.js)) |
+| 🧬 **HOC Copiar Registro Cirúrgico** (`hoc-copiar-registro-cirurgico.user.js`) | Botão **Copiar de outro paciente** no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM: preenche a tabela e os textos com o último registro ativo de outro paciente (você informa o ID). | 1.1.0 | carregado pela Suite ([avulso](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-copiar-registro-cirurgico.user.js)) |
 | 🔁 **HOC Reaplicar Permissões** (`hoc-reaplicar-permissoes.user.js`) | Botão que reaplica a regra de permissões atual no cadastro de funcionário e de profissional, mais backup/comparar/restaurar dos modelos de permissão, link direto para a aba (`&Aba=Permissoes`) e botão para copiar esse link; nas listas de funcionários e profissionais, filtro de status sempre em "Ativo" ao abrir. | 1.4.0 | carregado pela Suite ([avulso](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-reaplicar-permissoes.user.js)) |
 
 A versão vigente de cada script é a do `@version` no respectivo `.meta.js`.
@@ -107,10 +109,11 @@ flowchart TD
     S -->|PDF HOC Derma ON| T[🖨️ Timbrador]
     S -->|Propostas ON| P[💼 Propostas HOC Derma]
     S -->|Gastos para Excel ON| X[📋 Gastos para Excel]
+    S -->|Copiar Registro Cirúrgico ON| CR[🧬 Copiar Registro Cirúrgico]
     S -->|Reaplicar Permissões ON| RP[🔁 Reaplicar Permissões]
 ```
 
-A Suite carrega o Timbrador, as Propostas, o Gastos para Excel e o Reaplicar Permissões do mesmo jeito (cópia guardada por até 60 min), mas só quando o item está **ON** na engrenagem. Nenhum dos scripts grava no Feegow por conta própria: eles leem a tela e acrescentam botões e informações. Exceções: as **Propostas** o Imprimir HOC Derma clica no SALVAR da proposta antes de abrir o editor (desde a 1.3.5), e no editor o "＋ Feegow" de uma linha nova, as quantidades, valores, descontos e acréscimos dos itens e o desconto total gravam na proposta real, seguidos de SALVAR (1.3.6 e 1.3.7). O **Reaplicar Permissões** também grava, mas só depois da confirmação: ele clica no próprio botão **Aplicar** da regra que o funcionário já tem. Desde a 1.1.0, o **Restaurar uma regra** / **Restaurar todas** gravam nos modelos de permissão (nunca no funcionário), só depois da prévia e da confirmação, e conferem relendo a regra; o Backup e o Comparar só leem.
+A Suite carrega o Timbrador, as Propostas, o Gastos para Excel, o Copiar Registro Cirúrgico e o Reaplicar Permissões do mesmo jeito (cópia guardada por até 60 min), mas só quando o item está **ON** na engrenagem. Nenhum dos scripts grava no Feegow por conta própria: eles leem a tela e acrescentam botões e informações. Exceções: as **Propostas** o Imprimir HOC Derma clica no SALVAR da proposta antes de abrir o editor (desde a 1.3.5), e no editor o "＋ Feegow" de uma linha nova, as quantidades, valores, descontos e acréscimos dos itens e o desconto total gravam na proposta real, seguidos de SALVAR (1.3.6 e 1.3.7). O **Reaplicar Permissões** também grava, mas só depois da confirmação: ele clica no próprio botão **Aplicar** da regra que o funcionário já tem. Desde a 1.1.0, o **Restaurar uma regra** / **Restaurar todas** gravam nos modelos de permissão (nunca no funcionário), só depois da prévia e da confirmação, e conferem relendo a regra; o Backup e o Comparar só leem.
 
 ---
 
@@ -170,6 +173,7 @@ Clique na **engrenagem** da barra superior. Cada clique liga ou desliga o item e
 | PDF HOC Derma (v3) | Carrega o Timbrador e mostra o botão vermelho **PDF HOC Derma** | ON |
 | Imprimir HOC Derma (Propostas) | Carrega o módulo de Propostas | ON |
 | Gastos para Excel | Botão **📋 Copiar para Excel** nos registros de gasto do prontuário | ON |
+| Copiar Registro Cirúrgico | Botão **Copiar de outro paciente** no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM | ON |
 | Reaplicar Permissões | Botão que reaplica a regra de permissões atual no cadastro de funcionário | ON |
 | Abrir aba pelo link (&Aba=Permissoes) | Abre a aba pedida no link do funcionário/profissional e mostra o botão "Copiar link das permissões" | **OFF** |
 | Botão Permissões nas listas de funcionários e profissionais | Botão "🔐 Permissões" ao lado de cada cadastro ativo; abre a aba Permissões em nova aba (funciona mesmo com a opção acima desligada) | ON |
@@ -204,6 +208,7 @@ O Timbrador lembra o encaixe de cada PDF sozinho. Modo de impressão e diagnóst
 | Pôr o timbrado HOC Derma num PDF | Botão vermelho **PDF HOC Derma** (barra superior ou painel **Arquivos do Paciente**) ou `Ctrl + Shift + H` → escolha ou arraste o PDF → confira a prévia → **Exportar PDF nativo** ou **Imprimir**. |
 | Imprimir uma proposta da HOC Derma | Prontuário → aba **Propostas** → abra a proposta → **Imprimir HOC Derma** → ajuste no editor → **Imprimir** (ou `Ctrl + Enter`). Para PDF, escolha **Salvar como PDF**. |
 | Passar os itens de um gasto para o Excel | Prontuário → linha do tempo → no registro de gasto, **📋 Copiar para Excel** → Ctrl+V no Excel (item **Gastos para Excel** ON na engrenagem; detalhes em [docs/hoc-gastos-excel.md](docs/hoc-gastos-excel.md)). |
+| Copiar o registro cirúrgico de outro paciente | Prontuário → **Anamnese e Evoluções** → formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM → **Copiar de outro paciente** → digite o ID do paciente (o número depois de `I=` na URL do prontuário) → confira o nome e a data na confirmação → **OK**. Revise a assinatura e salve (item **Copiar Registro Cirúrgico** ON na engrenagem; detalhes em [docs/hoc-copiar-registro-cirurgico.md](docs/hoc-copiar-registro-cirurgico.md)). |
 | Link direto para a aba Permissões de um funcionário | Cadastro do funcionário → botão **🔗 Copiar link das permissões** ao lado do título → cole o link (`…&Aba=Permissoes`; também aceita `Acesso` e `Cadastro`, ou `#divPermissoes`). Item **Abrir aba pelo link** ON na engrenagem; detalhes em [docs/hoc-reaplicar-permissoes.md](docs/hoc-reaplicar-permissoes.md). |
 | Reaplicar a regra de permissões de um funcionário | Cadastro do funcionário → aba **Permissões** → botão **🔁 Reaplicar regra atual** ao lado do histórico (a dica mostra a regra atual) → **Reaplicar** (item **Reaplicar Permissões** ON na engrenagem; detalhes em [docs/hoc-reaplicar-permissoes.md](docs/hoc-reaplicar-permissoes.md)). |
 | Fazer backup / restaurar os modelos de permissão (regras predefinidas) | Cadastro de qualquer funcionário → aba **Permissões** → **Backup das regras** (baixa um JSON datado), **Comparar com backup**, **Restaurar uma regra** (prévia, só repõe o que falta) ou **Restaurar todas 🔒** (travado até haver backup revisado e 10 restaurações conferidas). Regras de desconto ficam de fora. |
@@ -297,6 +302,7 @@ Não. Valores, textos e itens ajustados no editor valem só para aquela impress�
 | 🖨️ [docs/pdf-hoc-derma-timbrador.md](docs/pdf-hoc-derma-timbrador.md) | Guia completo do Timbrador. |
 | 💼 [docs/hoc-derma-propostas.md](docs/hoc-derma-propostas.md) | Guia completo das Propostas, catálogo de procedimentos e manutenção. |
 | 📋 [docs/hoc-gastos-excel.md](docs/hoc-gastos-excel.md) | HOC Gastos para Excel: o que copia, ordem e detecção dos registros. |
+| 🧬 [docs/hoc-copiar-registro-cirurgico.md](docs/hoc-copiar-registro-cirurgico.md) | HOC Copiar Registro Cirúrgico: o que copia, o que fica e como escolhe o registro. |
 | 📜 [docs/HISTORICO.md](docs/HISTORICO.md) | Histórico de versões. |
 
 Atalhos:

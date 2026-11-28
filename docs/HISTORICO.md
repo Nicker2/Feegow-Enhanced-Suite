@@ -6,14 +6,21 @@
 
 | Script | Versão |
 | :--- | :---: |
-| Core | 1.2.5.0 |
-| Suite principal | 4.9.19.0 |
+| Core | 1.2.6.0 |
+| Suite principal | 4.9.20.0 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
+| HOC Copiar Registro Cirúrgico | 1.1.0 |
 | HOC Reaplicar Permissões | 1.8.0 |
 
 ---
+
+### Core 1.2.6.0, Suite 4.9.20.0 e Copiar Registro Cirúrgico 1.1.0 (28/11/2026): novo módulo
+
+- Novo módulo **HOC Copiar Registro Cirúrgico** (`hoc-copiar-registro-cirurgico.user.js`), carregado pela Suite como os outros (cópia guardada por até 60 min). Item **Copiar Registro Cirúrgico** na engrenagem, **ON** por padrão; **Atualizar script** também baixa o módulo.
+- Botão **Copiar de outro paciente** ao lado esquerdo de **Logs** (cabeçalho e rodapé) no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM. Pede o ID do paciente, lê a timeline dele (somente leitura) e preenche a tabela (PROCEDIMENTO até ENFERMEIRO RT) e os textos (SINAIS VITAIS, EVOLUÇÕES e assinatura). NOME, PRONTUÁRIO, DATA DE NASCIMENTO, DATA e CONVÊNIO do paciente atual não mudam.
+- Core 1.2.6.0: só a versão e a descrição mudam, para os computadores baixarem a Suite nova na hora.
 
 ### Core 1.2.5.0 e Suite 4.9.19.0 (27/11/2026): novo padrão das notificações do Feegow (só verde e vermelho)
 

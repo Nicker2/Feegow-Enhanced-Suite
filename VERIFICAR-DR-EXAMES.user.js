@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Suite Feegow Enhanced
 // @namespace    https://github.com/Nicker2/Verificar-DR.EXAMES
-// @version      4.9.19.2
+// @version      4.9.20.0
 // @description  Conta pacientes DR. EXAMES com logs detalhados, exibe apenas a lista superior por padrão, oculta a lista inferior até que a superior esteja fora de vista, nomes como hyperlinks azuis sem sublinhado, adiciona botão para alternar visibilidade, destaca "Primeira vez" com badge, intercepta dados de login e faz Bypass Invisível de sessão dupla via Fetch API com tela de carregamento, adiciona especialidade, mantém valor 30, e integra em cascata o PDF HOC Derma v3 (atalho vermelho à esquerda do Configs), as Propostas HOC Derma, o HOC Gastos para Excel (botão Copiar para Excel nos registros de gasto) e o HOC Reaplicar Permissões (botão que reaplica a regra de permissões atual no cadastro de funcionário).
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*/*
@@ -17,6 +17,7 @@
 (function() {
     'use strict';
 
+    // 4.9.20.0: novo módulo "Copiar Registro Cirúrgico" (cascata, item ON na engrenagem): botão "Copiar de outro paciente" ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM; preenche a tabela e os textos com o último registro de outro paciente (você informa o ID).
     // 4.9.19.2: engrenagem: 1º item "Atualizar script" (baixa tudo do GitHub na hora) e menu com barra de rolagem (não precisa reduzir o zoom).
     // 4.9.19.0: opções 'Mostrar' (ON por padrão) por tipo de notificação PNotify: verde, amarelo, PREPARO, azul e vermelho
     // 4.9.16.0: Reaplicar Permissões troca regra ao reaplicar (só PROFISSIONAIS: Permissão Médicos Padrão / Perfil Padrão -> MÉDICOS, lista editável na engrenagem)
@@ -59,6 +60,8 @@
     const featurePropostasHocAtiva = GM_getValue('propostas_hoc_derma', true);
     // Botão "Copiar para Excel" nos registros de gasto do prontuário (vem ON por padrão).
     const featureGastosExcelAtiva = GM_getValue('gastos_excel', true);
+    // Botão "Copiar de outro paciente" no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM (vem ON por padrão).
+    const featureCopiarRegistroAtiva = GM_getValue('copiar_registro_cirurgico', true);
     // Botão que reaplica a regra de permissões atual no cadastro de funcionário (vem ON por padrão).
     const featureReaplicarPermissoesAtiva = GM_getValue('reaplicar_permissoes', true);
     // Abrir a aba do cadastro de funcionário/profissional pelo link (&Aba=Permissoes) e botão de copiar o link.
@@ -626,6 +629,96 @@
     function iniciarModuloGastosExcel() {
         if (!featureGastosExcelAtiva) return;    // OFF na engrenagem: nem baixa
         carregarGastosExcel(false);              // o módulo tem o próprio vigia (MutationObserver)
+    }
+
+    // =========================================================================
+    // HOC COPIAR REGISTRO CIRÚRGICO — CASCATA: o VERIFICAR baixa e executa o módulo
+    // =========================================================================
+    //   core.user.js ─▶ VERIFICAR-DR-EXAMES.user.js ─▶ hoc-copiar-registro-cirurgico.user.js
+    // Mesmo padrão do Gastos para Excel. O módulo marca <html data-hoc-copiar-registro-cirurgico-ativo>;
+    // se a pessoa também tiver o script avulso instalado, quem rodar primeiro fica e o outro sai.
+    const COPIAREG_URL_RAW       = 'https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-copiar-registro-cirurgico.user.js';
+    const COPIAREG_CACHE_MINUTOS = 60;
+    const COPIAREG_CHAVE_CODIGO  = 'hoc_copiareg_codigo';
+    const COPIAREG_CHAVE_TIME    = 'hoc_copiareg_fetch_time';
+    const COPIAREG_CHAVE_VERSAO  = 'hoc_copiareg_versao';
+    let copiaRegCarregando = null;
+
+    function copiaRegDisponivel() {
+        return document.documentElement.hasAttribute('data-hoc-copiar-registro-cirurgico-ativo');
+    }
+
+    function executarCopiaReg(codigo, origem) {
+        if (copiaRegDisponivel()) return true;
+        try {
+            // eslint-disable-next-line no-eval
+            eval(codigo);
+            const ok = copiaRegDisponivel();
+            if (ok) log('HOC Copiar Registro Cirúrgico v' + hocDermaVersaoDe(codigo) + ' executado a partir de ' + origem + '.');
+            else console.error('[Feegow Suite] HOC Copiar Registro Cirúrgico rodou mas não marcou a página.');
+            return ok;
+        } catch (e) {
+            console.error('[Feegow Suite] Falha ao executar o HOC Copiar Registro Cirúrgico:', e);
+            return false;
+        }
+    }
+
+    function carregarCopiarRegistro(forcarAtualizacao) {
+        if (copiaRegDisponivel()) return Promise.resolve(true);
+        if (copiaRegCarregando) return copiaRegCarregando;
+
+        const agora = Date.now();
+        const ultimoFetch = Number(GM_getValue(COPIAREG_CHAVE_TIME, 0)) || 0;
+        const codigoCache = String(GM_getValue(COPIAREG_CHAVE_CODIGO, '') || '');
+        const expirou = (agora - ultimoFetch) > (COPIAREG_CACHE_MINUTOS * 60 * 1000);
+
+        if (!forcarAtualizacao && codigoCache && !expirou) {
+            if (executarCopiaReg(codigoCache, 'memória local')) return Promise.resolve(true);
+        }
+
+        const reserva = () => (codigoCache ? executarCopiaReg(codigoCache, 'memória local (expirada)') : false);
+        copiaRegCarregando = new Promise((resolve) => {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: COPIAREG_URL_RAW + '?nocache=' + agora,
+                timeout: 30000,
+                onload: function (resposta) {
+                    const codigo = (resposta && resposta.responseText) || '';
+                    const status = resposta ? resposta.status : 0;
+                    if (status !== 200 || codigo.indexOf('// ==UserScript==') < 0) {
+                        console.error('[Feegow Suite] HOC Copiar Registro Cirúrgico: resposta inesperada do GitHub (HTTP ' + status + ').');
+                        resolve(reserva());
+                        return;
+                    }
+                    const ok = executarCopiaReg(codigo, 'GitHub');
+                    if (ok) {
+                        try {
+                            GM_setValue(COPIAREG_CHAVE_CODIGO, codigo);
+                            GM_setValue(COPIAREG_CHAVE_TIME, agora);
+                            GM_setValue(COPIAREG_CHAVE_VERSAO, hocDermaVersaoDe(codigo));
+                        } catch (e) { /* noop */ }
+                        resolve(true);
+                    } else {
+                        resolve(reserva());
+                    }
+                },
+                onerror: function () {
+                    console.error('[Feegow Suite] HOC Copiar Registro Cirúrgico: falha de rede ao baixar do GitHub.');
+                    resolve(reserva());
+                },
+                ontimeout: function () {
+                    console.error('[Feegow Suite] HOC Copiar Registro Cirúrgico: timeout ao baixar do GitHub.');
+                    resolve(reserva());
+                }
+            });
+        }).then((ok) => { copiaRegCarregando = null; return ok; });
+
+        return copiaRegCarregando;
+    }
+
+    function iniciarModuloCopiarRegistro() {
+        if (!featureCopiarRegistroAtiva) return;    // OFF na engrenagem: nem baixa
+        carregarCopiarRegistro(false);              // o módulo tem o próprio vigia (MutationObserver)
     }
 
     // =========================================================================
@@ -1569,6 +1662,7 @@ const protocolosDilatacao = {
         iniciarModuloPdfHoc();
         iniciarModuloPropostasHoc();
         iniciarModuloGastosExcel();
+        iniciarModuloCopiarRegistro();
         iniciarModuloReaplicarPermissoes();
     };
 
@@ -1686,6 +1780,9 @@ const protocolosDilatacao = {
                     <li class="toggle-remover" data-key="gastos_excel" style="padding: 5px 10px; cursor: pointer; color: ${featureGastosExcelAtiva ? 'green' : 'red'};" title="Botão 'Copiar para Excel' nos registros de gasto da linha do tempo do prontuário">
                         Gastos para Excel: ${featureGastosExcelAtiva ? 'ON' : 'OFF'}
                     </li>
+                    <li class="toggle-remover" data-key="copiar_registro_cirurgico" style="padding: 5px 10px; cursor: pointer; color: ${featureCopiarRegistroAtiva ? 'green' : 'red'};" title="Botão 'Copiar de outro paciente' ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM">
+                        Copiar Registro Cirúrgico: ${featureCopiarRegistroAtiva ? 'ON' : 'OFF'}
+                    </li>
                     <li class="toggle-remover" data-key="reaplicar_permissoes" style="padding: 5px 10px; cursor: pointer; color: ${featureReaplicarPermissoesAtiva ? 'green' : 'red'};" title="Botão que reaplica a regra de permissões atual no cadastro de funcionário (aba Permissões)">
                         Reaplicar Permissões: ${featureReaplicarPermissoesAtiva ? 'ON' : 'OFF'}
                     </li>
@@ -1730,7 +1827,7 @@ const protocolosDilatacao = {
             btn.querySelector('#atualizar-script').addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                ['last_fetch_time', 'hoc_derma_fetch_time', 'hoc_propostas_fetch_time', 'hoc_gastos_fetch_time', 'hoc_permregra_fetch_time'].forEach(k => GM_setValue(k, 0));
+                ['last_fetch_time', 'hoc_derma_fetch_time', 'hoc_propostas_fetch_time', 'hoc_gastos_fetch_time', 'hoc_copiareg_fetch_time', 'hoc_permregra_fetch_time'].forEach(k => GM_setValue(k, 0));
                 GM_setValue('core_versao', '');
                 location.reload();
             });
