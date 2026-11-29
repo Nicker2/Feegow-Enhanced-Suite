@@ -25,6 +25,7 @@ Um botão de engrenagem (`#btn-controle-feegow`) é inserido na barra superior, 
 | Imprimir HOC Derma (Propostas) | Carrega o módulo de Propostas | `propostas_hoc_derma` |
 | Gastos para Excel | Carrega o módulo HOC Gastos para Excel | `gastos_excel` |
 | Reaplicar Permissões | Carrega o módulo HOC Reaplicar Permissões (só no cadastro de funcionário) | `reaplicar_permissoes` |
+| Pedido OCI / APAC / AIH | Carrega o módulo HOC Pedido OCI / APAC / AIH (genérico, **OFF por padrão**; ver [oci-generico.md](oci-generico.md)) | `hoc_oci` |
 
 ## 2. Lista de Espera e DR. EXAMES
 

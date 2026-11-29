@@ -6,15 +6,24 @@
 
 | Script | Versão |
 | :--- | :---: |
-| Core | 1.2.6.0 |
-| Suite principal | 4.9.20.0 |
+| Core | 1.2.7.0 |
+| Suite principal | 4.9.21.0 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
 | HOC Copiar Registro Cirúrgico | 1.1.0 |
 | HOC Reaplicar Permissões | 1.8.0 |
+| HOC Pedido OCI / APAC / AIH (genérico) | 1.0.0 |
 
 ---
+
+### Core 1.2.7.0, Suite 4.9.21.0 e Pedido OCI / APAC / AIH 1.0.0 (29/11/2026): novo módulo genérico, desligado por padrão
+
+- Novo módulo **HOC Pedido OCI / APAC / AIH** (`hoc-oci.user.js`), carregado pela Suite como os outros (cópia guardada por até 60 min), mas só com o item **Pedido OCI / APAC / AIH** ligado na engrenagem. **Vem OFF** (quem nunca mexeu não tem valor guardado e cai no OFF; quem ligar à mão é respeitado), para não duplicar com outro módulo de pedido de OCI que o computador já use.
+- Botões **PEDIDO APAC** e **PEDIDO AIH** ao lado do SALVAR do cadastro do paciente: laudo de OCI, de procedimento avulso (9 padrões com CIDs e limites, justificativa do OCT em menor de 18 anos, anamnese nas Observações), de AIH (esqueleto), médico solicitante pela última evolução, CEP geral e responsável por idade, filtro de médicos ativos no Feegow e validações de CPF/CNS/CEP/CID.
+- **Genérico:** sem dados de clínica, sem médicos e sem assinaturas. O **assistente de configuração** (menu do Tampermonkey ou botão nas Configurações) tem: Dados da clínica (nome e CNES obrigatórios, CNPJ validado, endereço, diretor, município padrão, CEP geral), Médicos (CRM/UF, CNS e CPF com dígito verificador, RQE, trazer os ativos do Feegow), Assinaturas (foto PNG/JPG vira PNG transparente no navegador, prévia no quadro 45) e Backup (exportar/importar .json). Tudo fica só no navegador do PC.
+- Guia com prints fictícios: [oci-generico.md](oci-generico.md).
+- Core 1.2.7.0: só a versão e a descrição mudam, para os computadores baixarem a Suite nova na hora.
 
 ### Core 1.2.6.0, Suite 4.9.20.0 e Copiar Registro Cirúrgico 1.1.0 (28/11/2026): novo módulo
 

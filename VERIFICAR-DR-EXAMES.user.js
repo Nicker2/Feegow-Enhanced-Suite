@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Suite Feegow Enhanced
 // @namespace    https://github.com/Nicker2/Verificar-DR.EXAMES
-// @version      4.9.20.0
+// @version      4.9.21.0
 // @description  Conta pacientes DR. EXAMES com logs detalhados, exibe apenas a lista superior por padrão, oculta a lista inferior até que a superior esteja fora de vista, nomes como hyperlinks azuis sem sublinhado, adiciona botão para alternar visibilidade, destaca "Primeira vez" com badge, intercepta dados de login e faz Bypass Invisível de sessão dupla via Fetch API com tela de carregamento, adiciona especialidade, mantém valor 30, e integra em cascata o PDF HOC Derma v3 (atalho vermelho à esquerda do Configs), as Propostas HOC Derma, o HOC Gastos para Excel (botão Copiar para Excel nos registros de gasto) e o HOC Reaplicar Permissões (botão que reaplica a regra de permissões atual no cadastro de funcionário).
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*/*
@@ -17,6 +17,7 @@
 (function() {
     'use strict';
 
+    // 4.9.21.0: novo módulo "HOC Pedido OCI / APAC / AIH" (genérico, sem dados de clínica nem assinaturas; cascata; item OFF por padrão na engrenagem, quem quiser liga). Botões PEDIDO APAC e PEDIDO AIH ao lado do SALVAR do cadastro do paciente; cada clínica configura os seus dados no assistente (ficam só no navegador).
     // 4.9.20.0: novo módulo "Copiar Registro Cirúrgico" (cascata, item ON na engrenagem): botão "Copiar de outro paciente" ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM; preenche a tabela e os textos com o último registro de outro paciente (você informa o ID).
     // 4.9.19.2: engrenagem: 1º item "Atualizar script" (baixa tudo do GitHub na hora) e menu com barra de rolagem (não precisa reduzir o zoom).
     // 4.9.19.0: opções 'Mostrar' (ON por padrão) por tipo de notificação PNotify: verde, amarelo, PREPARO, azul e vermelho
@@ -62,6 +63,9 @@
     const featureGastosExcelAtiva = GM_getValue('gastos_excel', true);
     // Botão "Copiar de outro paciente" no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM (vem ON por padrão).
     const featureCopiarRegistroAtiva = GM_getValue('copiar_registro_cirurgico', true);
+    // Pedido OCI / APAC / AIH (genérico): botões PEDIDO APAC e PEDIDO AIH ao lado do SALVAR do cadastro do paciente.
+    // Vem OFF por padrão (quem nunca mexeu não tem valor guardado e cai no OFF); quem ligar à mão tem true guardado e é respeitado.
+    const featureOciAtiva = GM_getValue('hoc_oci', false);
     // Botão que reaplica a regra de permissões atual no cadastro de funcionário (vem ON por padrão).
     const featureReaplicarPermissoesAtiva = GM_getValue('reaplicar_permissoes', true);
     // Abrir a aba do cadastro de funcionário/profissional pelo link (&Aba=Permissoes) e botão de copiar o link.
@@ -96,7 +100,7 @@
     // Pedir confirmação antes de reaplicar pela lista (vem OFF por padrão).
     const featureConfirmaListaAtiva = GM_getValue('confirma_reaplicar_lista', false);
     // Padrão de cada opção da engrenagem (a maioria vem ON; estas vêm OFF).
-    const PADRAO_OPCOES_OFF = { aba_link: true, confirma_reaplicar_lista: true, mostrar_pnotify_aviso: true, mostrar_pnotify_preparo: true, mostrar_pnotify_info: true };
+    const PADRAO_OPCOES_OFF = { hoc_oci: true, aba_link: true, confirma_reaplicar_lista: true, mostrar_pnotify_aviso: true, mostrar_pnotify_preparo: true, mostrar_pnotify_info: true };
 
     // =========================================================================
     // OCULTAR PEDIDO DE NOTIFICAÇÕES DO FEEGOW (vem ON por padrão)
@@ -719,6 +723,96 @@
     function iniciarModuloCopiarRegistro() {
         if (!featureCopiarRegistroAtiva) return;    // OFF na engrenagem: nem baixa
         carregarCopiarRegistro(false);              // o módulo tem o próprio vigia (MutationObserver)
+    }
+
+    // =========================================================================
+    // HOC PEDIDO OCI / APAC / AIH (genérico) — CASCATA: o VERIFICAR baixa e executa o módulo
+    // =========================================================================
+    //   core.user.js ─▶ VERIFICAR-DR-EXAMES.user.js ─▶ hoc-oci.user.js (só com o item ON)
+    // Mesmo padrão do Copiar Registro Cirúrgico (módulo desligado por padrão). O módulo marca <html data-hoc-oci-ativo>;
+    // se a pessoa também tiver o script avulso instalado, quem rodar primeiro fica e o outro sai.
+    const OCIMOD_URL_RAW       = 'https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-oci.user.js';
+    const OCIMOD_CACHE_MINUTOS = 60;
+    const OCIMOD_CHAVE_CODIGO  = 'hoc_oci_codigo';
+    const OCIMOD_CHAVE_TIME    = 'hoc_oci_fetch_time';
+    const OCIMOD_CHAVE_VERSAO  = 'hoc_oci_versao';
+    let ociModCarregando = null;
+
+    function ociModDisponivel() {
+        return document.documentElement.hasAttribute('data-hoc-oci-ativo');
+    }
+
+    function executarOciMod(codigo, origem) {
+        if (ociModDisponivel()) return true;
+        try {
+            // eslint-disable-next-line no-eval
+            eval(codigo);
+            const ok = ociModDisponivel();
+            if (ok) log('HOC Pedido OCI/APAC/AIH v' + hocDermaVersaoDe(codigo) + ' executado a partir de ' + origem + '.');
+            else console.error('[Feegow Suite] HOC Pedido OCI/APAC/AIH rodou mas não marcou a página.');
+            return ok;
+        } catch (e) {
+            console.error('[Feegow Suite] Falha ao executar o HOC Pedido OCI/APAC/AIH:', e);
+            return false;
+        }
+    }
+
+    function carregarOciMod(forcarAtualizacao) {
+        if (ociModDisponivel()) return Promise.resolve(true);
+        if (ociModCarregando) return ociModCarregando;
+
+        const agora = Date.now();
+        const ultimoFetch = Number(GM_getValue(OCIMOD_CHAVE_TIME, 0)) || 0;
+        const codigoCache = String(GM_getValue(OCIMOD_CHAVE_CODIGO, '') || '');
+        const expirou = (agora - ultimoFetch) > (OCIMOD_CACHE_MINUTOS * 60 * 1000);
+
+        if (!forcarAtualizacao && codigoCache && !expirou) {
+            if (executarOciMod(codigoCache, 'memória local')) return Promise.resolve(true);
+        }
+
+        const reserva = () => (codigoCache ? executarOciMod(codigoCache, 'memória local (expirada)') : false);
+        ociModCarregando = new Promise((resolve) => {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: OCIMOD_URL_RAW + '?nocache=' + agora,
+                timeout: 30000,
+                onload: function (resposta) {
+                    const codigo = (resposta && resposta.responseText) || '';
+                    const status = resposta ? resposta.status : 0;
+                    if (status !== 200 || codigo.indexOf('// ==UserScript==') < 0) {
+                        console.error('[Feegow Suite] HOC Pedido OCI/APAC/AIH: resposta inesperada do GitHub (HTTP ' + status + ').');
+                        resolve(reserva());
+                        return;
+                    }
+                    const ok = executarOciMod(codigo, 'GitHub');
+                    if (ok) {
+                        try {
+                            GM_setValue(OCIMOD_CHAVE_CODIGO, codigo);
+                            GM_setValue(OCIMOD_CHAVE_TIME, agora);
+                            GM_setValue(OCIMOD_CHAVE_VERSAO, hocDermaVersaoDe(codigo));
+                        } catch (e) { /* noop */ }
+                        resolve(true);
+                    } else {
+                        resolve(reserva());
+                    }
+                },
+                onerror: function () {
+                    console.error('[Feegow Suite] HOC Pedido OCI/APAC/AIH: falha de rede ao baixar do GitHub.');
+                    resolve(reserva());
+                },
+                ontimeout: function () {
+                    console.error('[Feegow Suite] HOC Pedido OCI/APAC/AIH: timeout ao baixar do GitHub.');
+                    resolve(reserva());
+                }
+            });
+        }).then((ok) => { ociModCarregando = null; return ok; });
+
+        return ociModCarregando;
+    }
+
+    function iniciarModuloOci() {
+        if (!featureOciAtiva) return;    // OFF na engrenagem: nem baixa
+        carregarOciMod(false);              // o módulo tem o próprio vigia (MutationObserver)
     }
 
     // =========================================================================
@@ -1663,6 +1757,7 @@ const protocolosDilatacao = {
         iniciarModuloPropostasHoc();
         iniciarModuloGastosExcel();
         iniciarModuloCopiarRegistro();
+        iniciarModuloOci();
         iniciarModuloReaplicarPermissoes();
     };
 
@@ -1783,6 +1878,9 @@ const protocolosDilatacao = {
                     <li class="toggle-remover" data-key="copiar_registro_cirurgico" style="padding: 5px 10px; cursor: pointer; color: ${featureCopiarRegistroAtiva ? 'green' : 'red'};" title="Botão 'Copiar de outro paciente' ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM">
                         Copiar Registro Cirúrgico: ${featureCopiarRegistroAtiva ? 'ON' : 'OFF'}
                     </li>
+                    <li class="toggle-remover" data-key="hoc_oci" style="padding: 5px 10px; cursor: pointer; color: ${featureOciAtiva ? 'green' : 'red'};" title="Pedido OCI / APAC / AIH: botões PEDIDO APAC e PEDIDO AIH ao lado do SALVAR do cadastro do paciente. Vem DESLIGADO; ao ligar, abra o assistente de configuração (menu do Tampermonkey ou o próprio botão) e informe os dados da sua clínica, os médicos e as assinaturas.">
+                        Pedido OCI / APAC / AIH: ${featureOciAtiva ? 'ON' : 'OFF'}
+                    </li>
                     <li class="toggle-remover" data-key="reaplicar_permissoes" style="padding: 5px 10px; cursor: pointer; color: ${featureReaplicarPermissoesAtiva ? 'green' : 'red'};" title="Botão que reaplica a regra de permissões atual no cadastro de funcionário (aba Permissões)">
                         Reaplicar Permissões: ${featureReaplicarPermissoesAtiva ? 'ON' : 'OFF'}
                     </li>
@@ -1827,7 +1925,7 @@ const protocolosDilatacao = {
             btn.querySelector('#atualizar-script').addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                ['last_fetch_time', 'hoc_derma_fetch_time', 'hoc_propostas_fetch_time', 'hoc_gastos_fetch_time', 'hoc_copiareg_fetch_time', 'hoc_permregra_fetch_time'].forEach(k => GM_setValue(k, 0));
+                ['last_fetch_time', 'hoc_derma_fetch_time', 'hoc_propostas_fetch_time', 'hoc_gastos_fetch_time', 'hoc_copiareg_fetch_time', 'hoc_oci_fetch_time', 'hoc_permregra_fetch_time'].forEach(k => GM_setValue(k, 0));
                 GM_setValue('core_versao', '');
                 location.reload();
             });
