@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Suite Feegow Enhanced
 // @namespace    https://github.com/Nicker2/Verificar-DR.EXAMES
-// @version      4.9.21.1
+// @version      4.9.21.2
 // @description  Conta pacientes DR. EXAMES com logs detalhados, exibe apenas a lista superior por padrão, oculta a lista inferior até que a superior esteja fora de vista, nomes como hyperlinks azuis sem sublinhado, adiciona botão para alternar visibilidade, destaca "Primeira vez" com badge, intercepta dados de login e faz Bypass Invisível de sessão dupla via Fetch API com tela de carregamento, adiciona especialidade, mantém valor 30, e integra em cascata o PDF HOC Derma v3 (atalho vermelho à esquerda do Configs), as Propostas HOC Derma, o HOC Gastos para Excel (botão Copiar para Excel nos registros de gasto) e o HOC Reaplicar Permissões (botão que reaplica a regra de permissões atual no cadastro de funcionário).
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*/*
@@ -17,6 +17,11 @@
 (function() {
     'use strict';
 
+    // Fica no topo: log() é chamado por rotinas que rodam antes do resto do arquivo. Declarado mais abaixo, dava
+    // ReferenceError e a Suite inteira parava quando a página já abria com um aviso amarelo ou azul do Feegow.
+    const debugMode = 1;
+
+    // 4.9.21.2: a Suite parava em pacientes cuja página já abre com aviso do Feegow (debugMode usado antes de existir).
     // 4.9.21.1: a Suite não iniciava quando a página já tinha terminado de carregar (window.onload perdido; acontecia sempre em alguns pacientes).
     // 4.9.21.0: novo módulo "HOC Pedido OCI / APAC / AIH" (genérico, sem dados de clínica nem assinaturas; cascata; item OFF por padrão na engrenagem, quem quiser liga). Botões PEDIDO APAC e PEDIDO AIH ao lado do SALVAR do cadastro do paciente; cada clínica configura os seus dados no assistente (ficam só no navegador).
     // 4.9.20.0: novo módulo "Copiar Registro Cirúrgico" (cascata, item ON na engrenagem): botão "Copiar de outro paciente" ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM; preenche a tabela e os textos com o último registro de outro paciente (você informa o ID).
@@ -1774,7 +1779,6 @@ const protocolosDilatacao = {
     }
 
     let exibirTodos = 1;
-    const debugMode = 1;
     const intervaloVerificacao = 10000;
     const urlApiTodos = 'https://app.feegow.com/pre-v8/ListaEsperaCont.asp?waitingRoomItemsPerPage=30&Ordem=HoraSta&StatusExibir=4,2,33&Page=1&ProfissionalID=ALL&EspecialidadeID=';
     const urlApiDrExames = 'https://app.feegow.com/pre-v8/ListaEsperaCont.asp?waitingRoomItemsPerPage=30&Ordem=HoraSta&StatusExibir=4,2,33&Page=1&ProfissionalID=1083&EspecialidadeID=';

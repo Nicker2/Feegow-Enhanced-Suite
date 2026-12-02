@@ -7,7 +7,7 @@
 | Script | Versão |
 | :--- | :---: |
 | Core | 1.2.7.0 |
-| Suite principal | 4.9.21.1 |
+| Suite principal | 4.9.21.2 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
@@ -17,8 +17,12 @@
 
 ---
 
-### Suite 4.9.21.1 (02/12/2026): a Suite não iniciava em algumas páginas
-- **Causa:** tudo começava em `window.onload`. Quando a página terminava de carregar antes de a Suite entrar, o evento já tinha passado e nada aparecia (botões, engrenagem e módulos). Em alguns cadastros isso acontecia sempre.
+### Suite 4.9.21.2 (02/12/2026): a Suite parava quando a página já abria com aviso do Feegow
+- **Causa:** ao fechar um aviso amarelo ou azul já presente na tela, a rotina chamava `log()` antes de `debugMode` existir (`ReferenceError`) e a Suite inteira parava. Acontecia sempre nos pacientes com esse aviso.
+- **Correção:** `debugMode` declarado no topo. O Core não muda.
+
+### Suite 4.9.21.1 (02/12/2026): a Suite não iniciava se a página já tinha carregado
+- **Causa:** tudo começava em `window.onload`. Quando a página terminava de carregar antes de a Suite entrar, o evento já tinha passado e nada aparecia (botões, engrenagem e módulos). Não era a causa dos cadastros em que a falha era fixa (ver 4.9.21.2).
 - **Correção:** se a página já carregou, a Suite parte na hora; senão espera o `load`, com reserva de 8 s se a página nunca terminar. Roda uma vez só por página. O Core não muda.
 
 ### Core 1.2.7.0, Suite 4.9.21.0 e Pedido OCI / APAC / AIH 1.0.0 (29/11/2026): novo módulo genérico, desligado por padrão
