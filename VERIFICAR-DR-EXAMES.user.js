@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Suite Feegow Enhanced
 // @namespace    https://github.com/Nicker2/Verificar-DR.EXAMES
-// @version      4.9.21.0
+// @version      4.9.21.1
 // @description  Conta pacientes DR. EXAMES com logs detalhados, exibe apenas a lista superior por padrão, oculta a lista inferior até que a superior esteja fora de vista, nomes como hyperlinks azuis sem sublinhado, adiciona botão para alternar visibilidade, destaca "Primeira vez" com badge, intercepta dados de login e faz Bypass Invisível de sessão dupla via Fetch API com tela de carregamento, adiciona especialidade, mantém valor 30, e integra em cascata o PDF HOC Derma v3 (atalho vermelho à esquerda do Configs), as Propostas HOC Derma, o HOC Gastos para Excel (botão Copiar para Excel nos registros de gasto) e o HOC Reaplicar Permissões (botão que reaplica a regra de permissões atual no cadastro de funcionário).
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*/*
@@ -17,6 +17,7 @@
 (function() {
     'use strict';
 
+    // 4.9.21.1: a Suite não iniciava quando a página já tinha terminado de carregar (window.onload perdido; acontecia sempre em alguns pacientes).
     // 4.9.21.0: novo módulo "HOC Pedido OCI / APAC / AIH" (genérico, sem dados de clínica nem assinaturas; cascata; item OFF por padrão na engrenagem, quem quiser liga). Botões PEDIDO APAC e PEDIDO AIH ao lado do SALVAR do cadastro do paciente; cada clínica configura os seus dados no assistente (ficam só no navegador).
     // 4.9.20.0: novo módulo "Copiar Registro Cirúrgico" (cascata, item ON na engrenagem): botão "Copiar de outro paciente" ao lado de Logs no formulário REGISTROS CIRÚRGICOS DE ENFERMAGEM; preenche a tabela e os textos com o último registro de outro paciente (você informa o ID).
     // 4.9.19.2: engrenagem: 1º item "Atualizar script" (baixa tudo do GitHub na hora) e menu com barra de rolagem (não precisa reduzir o zoom).
@@ -1736,7 +1737,10 @@ const protocolosDilatacao = {
         log('MutationObserver configurado com trava de URL.');
     }
 
-    window.onload = function() {
+    let suiteIniciada = false;
+    function iniciarSuite() {
+        if (suiteIniciada) return;   // só uma vez por página
+        suiteIniciada = true;
         injetarEstilosDilatacao();
         removerElementosIndesejados();
         verificarMensagemLogin();
@@ -1759,7 +1763,15 @@ const protocolosDilatacao = {
         iniciarModuloCopiarRegistro();
         iniciarModuloOci();
         iniciarModuloReaplicarPermissoes();
-    };
+    }
+    // O evento load não se repete: se a página já carregou, parte agora. O setTimeout é necessário porque
+    // há const/let usados por iniciarSuite declarados mais abaixo.
+    if (document.readyState === 'complete') {
+        setTimeout(iniciarSuite, 0);
+    } else {
+        window.addEventListener('load', iniciarSuite, { once: true });
+        setTimeout(iniciarSuite, 8000);   // reserva: algum item da página que nunca termina de carregar
+    }
 
     let exibirTodos = 1;
     const debugMode = 1;

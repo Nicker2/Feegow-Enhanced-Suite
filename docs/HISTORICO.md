@@ -7,7 +7,7 @@
 | Script | Versão |
 | :--- | :---: |
 | Core | 1.2.7.0 |
-| Suite principal | 4.9.21.0 |
+| Suite principal | 4.9.21.1 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
@@ -16,6 +16,10 @@
 | HOC Pedido OCI / APAC / AIH (genérico) | 1.0.0 |
 
 ---
+
+### Suite 4.9.21.1 (02/12/2026): a Suite não iniciava em algumas páginas
+- **Causa:** tudo começava em `window.onload`. Quando a página terminava de carregar antes de a Suite entrar, o evento já tinha passado e nada aparecia (botões, engrenagem e módulos). Em alguns cadastros isso acontecia sempre.
+- **Correção:** se a página já carregou, a Suite parte na hora; senão espera o `load`, com reserva de 8 s se a página nunca terminar. Roda uma vez só por página. O Core não muda.
 
 ### Core 1.2.7.0, Suite 4.9.21.0 e Pedido OCI / APAC / AIH 1.0.0 (29/11/2026): novo módulo genérico, desligado por padrão
 
