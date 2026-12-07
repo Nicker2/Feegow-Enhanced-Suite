@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Suite Feegow Enhanced Core Injector Agent
 // @namespace    https://github.com/Nicker2
-// @version      1.2.7.0
+// @version      1.2.8.0
 // @description  Puxa o código fonte do GitHub de forma inteligente usando Cache. Inclui a Suite, o PDF HOC Derma, as Propostas HOC Derma, o HOC Gastos para Excel, o HOC Copiar Registro Cirúrgico, o HOC Reaplicar Permissões e o HOC Pedido OCI/APAC/AIH (genérico, desligado por padrão).
 // @author       Nicolas Bonza Cavalari Borges
 // @downloadURL https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/core.user.js
 // @updateURL   https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/core.meta.js
-// @match        https://*.feegow.com/*/*
+// @match        https://*.feegow.com/*
 // @icon         https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://app.feegow.com/&size=16
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
@@ -27,6 +27,7 @@
     // Core atualizado pelo Tampermonkey (versão diferente da última que rodou):
     // baixa a Suite na hora, sem esperar o cache vencer, para os módulos novos
     // (ex.: Gastos para Excel no Core 1.1.2.0, Reaplicar Permissões no 1.1.3.0, ocultar pedido de notificações e popups no 1.1.4.0, abrir aba pelo link no 1.1.5.0, botões Permissões/Reaplicar nas listas no 1.1.6.0, filtro Ativo nas listas no 1.1.8.0, Reaplicar em todos nas listas no 1.1.9.0, mostrar todos os cadastros nas listas no 1.2.0.0, Reaplicar Permissões também em profissionais no 1.2.1.0, troca de regra para MÉDICOS ao reaplicar no 1.2.2.0, mostrar/ocultar notificações PNotify por tipo no 1.2.4.0, padrão só verde/vermelho no 1.2.5.0) chegarem logo.
+    // 1.2.8.0: @match https://*.feegow.com/* (antes */*), para rodar também nas URLs sem pasta, como app.feegow.com/?P=Profissionais&Pers=Follow.
     const versaoCore = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '';
     const coreAtualizado = !!versaoCore && GM_getValue('core_versao', '') !== versaoCore;
 

@@ -29,7 +29,7 @@
 
 ## Como o Core carrega a Suite
 
-`core.user.js` não tem interface. Em cada página do Feegow (`https://*.feegow.com/*/*`) ele:
+`core.user.js` não tem interface. Em cada página do Feegow (`https://*.feegow.com/*`) ele:
 
 1. verifica se a cópia da Suite guardada no armazenamento do Tampermonkey tem menos de 60 minutos; se tiver, executa direto (instantâneo);
 2. se venceu (ou é a primeira vez), baixa a Suite do GitHub. Só aceita a resposta se vier com HTTP 200 e cabeçalho de userscript, executa e só então guarda no cache;

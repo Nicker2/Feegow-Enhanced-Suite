@@ -6,8 +6,8 @@
 
 | Script | Versão |
 | :--- | :---: |
-| Core | 1.2.7.0 |
-| Suite principal | 4.9.21.2 |
+| Core | 1.2.8.0 |
+| Suite principal | 4.9.21.3 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
@@ -16,6 +16,13 @@
 | HOC Pedido OCI / APAC / AIH (genérico) | 1.0.0 |
 
 ---
+
+### Core 1.2.8.0 (07/12/2026): roda também em URLs sem /main/
+
+- **Causa:** o `@match` do Core era `https://*.feegow.com/*/*`, que exige uma pasta no caminho (ex.: `/main/`). Em endereços como `https://app.feegow.com/?P=Profissionais&Pers=Follow` o Tampermonkey não rodava o Core, então a Suite e os módulos (inclusive o Reaplicar Permissões) não apareciam.
+- **Correção:** `@match https://*.feegow.com/*`. Cobre tudo o que o padrão antigo cobria (mesmos subdomínios, iframes incluídos, como antes) e também a raiz `/?P=...`. Não passa a rodar em `feegow.com.br` nem fora do Feegow. Nenhum filtro interno dependia de `/main/`: a Suite e os módulos olham só o `?P=` (`location.search`).
+- **Suite 4.9.21.3:** o mesmo `@match`, só para quem tem a Suite instalada avulsa. Na cascata nada muda nela.
+- Paliativo enquanto o Tampermonkey não atualiza o Core: pôr `/main` no endereço (`https://app.feegow.com/main/?P=Profissionais&Pers=Follow`).
 
 ### Reaplicar Permissões 1.11.0 e 1.12.0 (07/12/2026): backup, comparar e restaurar das permissões de cada pessoa
 

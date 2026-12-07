@@ -4,7 +4,7 @@
 
 Arquivo: `VERIFICAR-DR-EXAMES.user.js` (nome exibido: **Suite Feegow Enhanced**). Normalmente é carregada pelo Core ([core-e-cascata.md](core-e-cascata.md)); também pode ser instalada avulsa, mas **nunca junto com o Core**.
 
-A Suite roda em todas as páginas `https://*.feegow.com/*/*`. Ela executa uma verificação ao abrir a página e depois **a cada 10 segundos**, e um `MutationObserver` reaplica botões e remoções sempre que o Feegow redesenha a tela.
+A Suite roda em todas as páginas `https://*.feegow.com/*` (com ou sem `/main/`). Ela executa uma verificação ao abrir a página e depois **a cada 10 segundos**, e um `MutationObserver` reaplica botões e remoções sempre que o Feegow redesenha a tela.
 
 ## 1. Engrenagem de configurações
 

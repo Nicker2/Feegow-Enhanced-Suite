@@ -18,7 +18,7 @@ Tampermonkey
 
 ## Onde roda
 
-- Core e Suite: `@match https://*.feegow.com/*/*` (ex.: `app.feegow.com/main/...`). Não rodam em `feegow.com.br`.
+- Core e Suite: `@match https://*.feegow.com/*` (ex.: `app.feegow.com/main/...` e também `app.feegow.com/?P=Profissionais&Pers=Follow`, sem pasta; até o Core 1.2.7.0 era `*/*` e as URLs sem pasta ficavam de fora). Não rodam em `feegow.com.br`.
 - Timbrador e Propostas, quando instalados avulsos, aceitam também `feegow.com.br`.
 
 ## Como cada nível carrega o próximo
