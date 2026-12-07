@@ -2,7 +2,7 @@
 
 [Voltar ao README](../README.md)
 
-**Versão atual: 1.10.0** · arquivo [`hoc-reaplicar-permissoes.user.js`](../hoc-reaplicar-permissoes.user.js)
+**Versão atual: 1.12.0** · arquivo [`hoc-reaplicar-permissoes.user.js`](../hoc-reaplicar-permissoes.user.js)
 
 ## Instalação
 
@@ -56,6 +56,50 @@ Regras comuns:
 - **Restaurar:** com a opção ligada, as ocultas são **mantidas**, porque são reenviadas. A conferência continua valendo: as ocultas não entram no "esperado", já que a releitura não as mostra. Desligada, a restauração as remove, igual ao Salvar do Feegow, e a prévia avisa.
 - **Reaplicar regra atual / ♻️ / Reaplicar em todos:** não mudam. Aplicar uma regra copia, no servidor, tudo o que a regra tem, inclusive as ocultas. Para o MEMED chegar às pessoas pelo Reaplicar, **a regra precisa ter sido salva com o MEMED** antes. Para isso, abra **Editar** na regra e clique em **Salvar** com "+ MEMED ativo", ou restaure-a com a opção ligada.
 - Se o script avulso "MEMED" (o antigo, com `data-hg-extra`) ainda estiver instalado, desative-o para não mandar os ids duas vezes.
+
+## Backup, Comparar e Restaurar das permissões INDIVIDUAIS (1.11.0 e 1.12.0)
+
+Além dos MODELOS (regras), o módulo guarda as permissões **de cada pessoa** (funcionário ou profissional), ou seja, o que a aba **Permissões** do cadastro mostra.
+
+### Nas listas: 💾 Backup de todos (N) e 🔎 Comparar com backup
+Em `?P=Funcionarios&Pers=Follow` e `?P=Profissionais&Pers=Follow`, à direita do **♻️ Reaplicar em todos**:
+
+`[filtro de status] [♻️ Reaplicar em todos (N)] [💾 Backup de todos (N)] [🔎 Comparar com backup]`
+
+- **N segue o filtro da tela**, inclusive **"Todos os status"** (entram inativos e desabilitados), a busca e a letra. O ♻️ continua contando só os ativos.
+- **Backup de todos:** pede o autor e uma nota opcional, e lê a aba Permissões de cada cadastro **um por vez**, sem abrir abas, pelo mesmo pedido de leitura do Reaplicar em todos (`POST ajxContent.asp?P=Permissoes&T=…&I=<id>&Pers=1&q=&Div=divPermissoes`, **corpo vazio**: só renderiza, não grava). Pausa de 500 a 800 ms entre pessoas, limite de 30 s por pessoa, barra de progresso, lista por pessoa e botão **Parar**.
+  - Cadastro **inativo/desabilitado sem formulário** vira "sem acesso" (não é erro).
+  - **3 erros seguidos** (sessão expirada, tela de login, aba que não veio): para sozinho. O arquivo sai como `…-INCOMPLETO.json`. Parar também gera o arquivo INCOMPLETO com o que já foi lido.
+  - Baixa `feegow-permissoes-pessoas-AAAA-MM-DD-HHMM.json` (ou `…-INCOMPLETO.json`) e oferece o relatório `.txt`.
+- **Comparar com backup:** carregue o arquivo JSON. O módulo relê todos da lista (só leitura) e mostra, por pessoa, o que **PERDEU**, o que **GANHOU**, se a **regra marcada (✓) mudou**, as **permissões novas do Feegow**, as que deixaram de existir e os limites financeiros diferentes. Também lista os cadastros que não estão no backup e os do backup que não estão na lista. Dá para baixar o relatório `.txt`. Também para sozinho em 3 erros seguidos.
+- Engrenagem: não há item novo. Os dois botões vêm ligados; o atributo `data-hoc-cfg-btn-backup-pessoas="0"` no `<html>` os desliga.
+
+### O arquivo (compacto)
+Um JSON numa linha só, para ~300 cadastros caber em torno de 1 MB:
+- **Cabeçalho:** `tipo: "feegow-permissoes-pessoas-backup"`, `formato: 1`, `versaoScript`, `origem` (`backup`, `backup-pessoa`, `pre-restauracao`), `data`, `dataLocal`, `autor`, `nota`, `lista` (Funcionarios/Profissionais), `filtro` (status, texto, busca), `esperadas`, `lidas`, `semAcesso`, `naoProcessados`, `status` (COMPLETO/INCOMPLETO), `motivoIncompleto`, `erros` (`chave`, `id`, `nome`, `motivo`), `conteudo` (a nota abaixo), `extrasOcultos` (só a opção + MEMED deste navegador) e `hash` (FNV-1a do universo + pessoas).
+- **`universo`:** `valores` e `rotulos` das caixinhas, **uma vez só**, na ordem do formulário do primeiro cadastro lido ("Agenda › Agenda Check-in (Visualizar)").
+- **`pessoas`**, com a chave `"<Tipo>:<id>"`: `t`, `id`, `nome`, `estado` (o `data-state` da lista) e `ativo`, `regra` (`{nome, aplicaRegra}` ou `null`), `n` (caixinhas no formulário dela), `nm` (marcadas), `m` (**índices** marcados no universo), `extra` (valores fora do universo: `{v, r, c}`), `aus` (índices do universo que não vieram no formulário dela), `des` (caixinhas desabilitadas), `fin` (`lr` = limitarecpag, `lc` = limitarcontaspagar, `oc` = Ocultar lançamento de particular, se existirem), `sel` (outros selects) e `ocultos` (campos ocultos do formulário). Sem acesso: `semForm: 1` e `motivo`.
+- O leitor é **genérico**: toda caixinha com `name` e `value` (`Permissoes` vira o próprio valor `|id|`; outro nome vira `@nome=valor`), marcada ou não (`.checked`). O **token de segurança (`permissionProfileCsrf` ou qualquer campo com csrf/token no nome) nunca entra**, e nem os campos do próprio módulo (barra, selos, ocultas do + MEMED).
+- **Nota do arquivo:** ele guarda **o que a aba Permissões mostra**. Permissões ocultas que a tela não mostra (ex.: MEMED), acessos por unidade e regras de desconto não entram.
+- **LGPD:** o arquivo tem os nomes dos cadastros. Fica só no PC (Downloads ou pasta segura): nada vai para o navegador, para a Suite, para o repositório nem para o cofre. O navegador não guarda o backup das pessoas, só o autor.
+
+### Na aba Permissões da pessoa: Backup desta pessoa, Comparar e Restaurar
+No topo do corpo do formulário (fora do cabeçalho, que não muda) aparece a barra **Permissões desta pessoa:** `[Backup desta pessoa] [Comparar com backup] [Restaurar esta pessoa]`.
+- **Backup desta pessoa:** o mesmo formato, com uma pessoa (`feegow-permissoes-pessoa-<tipo>-<id>-AAAA-MM-DD-HHMM.json`).
+- **Comparar com backup:** carrega o arquivo (ou usa o último feito ou carregado na mesma página), relê a pessoa e mostra perdeu/ganhou/regra/novas, com o relatório `.txt`.
+- **Restaurar esta pessoa** (1.12.0):
+  1. Escolha o arquivo. A pessoa precisa estar nele, e não pode estar como "sem acesso".
+  2. O módulo **relê pelo servidor** e compara com o que está na tela. Se a tela tiver mudanças não salvas (ou estiver desatualizada), **não segue** e pede para recarregar.
+  3. **Prévia:** o que vai **VOLTAR**, o que ela **ganhou** desde o backup (é mantido), as permissões novas do Feegow (não são tocadas), as que não existem mais (ignoradas) e a regra marcada, se mudou. O Restaurar **não troca a regra**: para voltar a regra, aplique-a antes na tabela de regras.
+  4. Modo **padrão: "Só repor o que falta"**. A opção **"Deixar igual ao backup"** também desmarca o que ela ganhou (com aviso). Os **limites financeiros** só mudam com a caixa própria. A nota do **+ MEMED** diz se as ocultas vão junto (ligado) ou se o Salvar vai removê-las (desligado, como o Salvar do próprio Feegow).
+  5. **Confirmação:** marque "Entendi: vai gravar nas permissões de <nome>" e clique em **Gravar nesta pessoa**.
+  6. **Ao gravar:** relê de novo (se algo mudou desde a prévia, não grava), baixa o **backup pré-restauração** desta pessoa (`…-pre-restauracao-….json`), marca e desmarca as caixinhas **do formulário da própria página** e clica no **"Salvar permissões" original** do Feegow. É o mesmo caminho do clique manual: o POST normal da página, com o token da própria página e as ocultas do + MEMED pelo listener de submit. O módulo não inventa endpoint: Ajax, `fetch` e iframe não gravam a pessoa. Sem o botão na tela, usa `requestSubmit()` e, em último caso, `form.submit()` (com as ocultas postas antes).
+  7. **Conferência:** se a página recarregar (POST normal), a conferência fica guardada nesta aba (`sessionStorage`, chave `hoc_perm_pessoa_restauro_pendente`, vale 10 min) e roda quando a página voltar. Se o Feegow não recarregar em 8 s, a conferência roda na hora. Ela relê pelo servidor e compara caixinha por caixinha (e o financeiro, se escolhido): verde se bateu, vermelho com a lista do que não bateu e o nome do arquivo pré-restauração.
+- **Restaurar em massa: não existe.** Primeiro o restaurar de uma pessoa precisa ser validado no Feegow real; um "aplicar em vários" só depois, com aprovação.
+- **A validar no Feegow real.** Nos testes offline, o submit nativo foi interceptado e o `FormData` conferido. No Feegow real, falta confirmar que o "Salvar permissões" grava o que foi marcado pelo script e para onde a página volta depois do POST.
+
+### Testes offline (1.12.0)
+`previa/previa_backup_pessoas.html` (fora do repo, dados fictícios): **79 checagens**. A lista tem 5 pessoas fictícias: uma sem regra, uma desabilitada sem formulário, uma com valor fora do universo e uma com sessão expirada no meio. Cobre botões e N seguindo o filtro, backup INCOMPLETO, parada em 3 erros seguidos, Parar, backup COMPLETO, formato compacto (sem token), comparar em lote e por pessoa (perdeu, ganhou, regra trocada, permissão nova), recusa de pessoa fora do backup e de backup das regras, bloqueio com mudança não salva, restaurar "só repor" com + MEMED (FormData do submit nativo interceptado), "deixar igual", o caminho de reserva `form.submit()`, divergência em vermelho e a conferência depois da página recarregar (outra pessoa, ok, divergente, vencida). As prévias antigas continuam passando: regras 103, reaplicar 31 (com `?P=Funcionarios&Pers=1&I=900`) e 2 (sem query).
 
 ## Link direto para a aba (1.2.0)
 
@@ -159,6 +203,8 @@ Começa **travado**. Clicar mostra as condições: último backup **COMPLETO (N/
 
 ## Histórico
 
+- **1.12.0 (07/12/2026)**: **Restaurar esta pessoa** na aba Permissões (prévia, padrão só repor o que falta, opção deixar igual, financeiro opcional, confirmação, backup pré-restauração, grava pelo "Salvar permissões" original e relê para conferir, também depois da página recarregar). Sem restaurar em massa. Corrigido: o nome da pessoa na confirmação do Reaplicar trazia o texto dos selos "Regra atual" e "+ MEMED".
+- **1.11.0 (07/12/2026)**: permissões individuais: **💾 Backup de todos (N)** e **🔎 Comparar com backup** nas listas (seguem o filtro, inclusive Todos os status), arquivo JSON compacto, e a barra **Backup desta pessoa / Comparar com backup** na aba Permissões. Só leitura.
 - **1.10.0 (07/12/2026)**: opção **+ MEMED** (permissões ocultas extras, desligada por padrão, selo ao lado do "Salvar permissões"). Acrescenta `memedV` e `relatoriosprescricoesmemedV` (lista editável) ao Salvar permissões original, ao Salvar do Editar da regra e ao Restaurar. Backup e Comparar não acusam diferença falsa.
 - **1.9.0 (07/12/2026)**: selo **Regra atual: <nome>** (ou "Sem regra aplicada") à esquerda do Backup das regras.
 - **1.8.0 (26/11/2026)**: só em profissionais, a regra marcada "Permissão Médicos Padrão"/"Perfil Padrão" e o cadastro sem regra recebem a regra **MÉDICOS** ao reaplicar (lista de trocas editável na engrenagem; relatório mostra "→ MÉDICOS"). Funcionários não mudam.

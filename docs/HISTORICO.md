@@ -12,10 +12,20 @@
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
 | HOC Copiar Registro Cirúrgico | 1.1.0 |
-| HOC Reaplicar Permissões | 1.10.0 |
+| HOC Reaplicar Permissões | 1.12.0 |
 | HOC Pedido OCI / APAC / AIH (genérico) | 1.0.0 |
 
 ---
+
+### Reaplicar Permissões 1.11.0 e 1.12.0 (07/12/2026): backup, comparar e restaurar das permissões de cada pessoa
+
+- **1.11.0, backup e comparar (só leitura):** nas listas de funcionários e de profissionais, à direita do **♻️ Reaplicar em todos**, os botões **💾 Backup de todos (N)** e **🔎 Comparar com backup**. N segue o filtro da tela, inclusive **Todos os status**. A leitura é a mesma do Reaplicar em todos (corpo vazio, só renderiza a aba), um por vez, com pausa de 500 a 800 ms, limite de 30 s por pessoa, progresso, **Parar** e relatório. Para sozinho em **3 erros seguidos** (sessão expirada) e baixa `…-INCOMPLETO.json`. Cadastro desabilitado sem formulário vira "sem acesso", e não erro.
+- **Arquivo** `feegow-permissoes-pessoas-AAAA-MM-DD-HHMM.json`, compacto: cabeçalho (data, autor, versão, lista, filtro, esperadas/lidas, status, erros, hash), o universo de permissões com rótulos uma vez só e, por pessoa, regra, índices marcados, valores fora do universo, financeiro e campos ocultos (nunca o token). Ele diz que guarda "o que a aba Permissões mostra" (MEMED, acessos por unidade e descontos não entram). Fica só no PC (LGPD).
+- **Comparar:** por pessoa, o que perdeu, o que ganhou, regra trocada, permissões novas do Feegow e financeiro; cadastros fora do backup e do backup fora da lista; relatório `.txt`.
+- Na aba **Permissões** da pessoa, uma barra no topo do formulário (o cabeçalho não muda): **Backup desta pessoa** e **Comparar com backup**.
+- **1.12.0, Restaurar esta pessoa:** prévia (vai voltar, ganhou, novas, regra), padrão **só repor o que falta**, opção **deixar igual ao backup**, financeiro só com caixa própria, confirmação, backup pré-restauração, e grava pelo **"Salvar permissões" original** (marca as caixinhas da própria página e clica no botão; o + MEMED entra pelo listener de submit). Depois relê e confere, na hora ou quando a página recarregar (conferência guardada na aba por 10 min). Recusa quando a tela tem mudanças não salvas. **Sem restaurar em massa. A validar no Feegow real.**
+- **Correção:** o nome do cadastro na confirmação do Reaplicar (e no aviso final) trazia o texto dos selos "Regra atual" e "+ MEMED" (desde a 1.9.0).
+- Suite e Core não mudam. Os botões das listas podem ser desligados com `data-hoc-cfg-btn-backup-pessoas="0"` no `<html>`.
 
 ### Reaplicar Permissões 1.9.0 e 1.10.0 (07/12/2026): selo "Regra atual" e opção "+ MEMED"
 

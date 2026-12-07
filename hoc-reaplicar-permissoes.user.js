@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         HOC Reaplicar Permissões (Feegow)
 // @namespace    https://github.com/Nicker2
-// @version      1.10.0
-// @description  No cadastro de funcionário e de profissional do Feegow (aba Permissões): botão "Reaplicar regra atual" (reaplica a regra predefinida que a pessoa já tem, clicando no próprio "Aplicar" da regra) e, à esquerda dele, ferramentas para os MODELOS de permissão (regras predefinidas): Backup das regras (arquivo JSON datado no seu PC, só leitura), Comparar com backup, Restaurar uma regra (prévia, padrão só repor o que falta, releitura e conferência) e Restaurar todas (travado até haver backup revisado e 10 restaurações individuais conferidas). Nas listas de funcionários e profissionais, mostra ao lado de cada cadastro ATIVO os botões "🔐 Permissões" (abre a aba Permissões em nova aba) e "♻️ Reaplicar" (abre e reaplica a regra marcada, uma vez só) e o botão "♻️ Reaplicar em todos (N)" à direita do filtro de status (reaplica a regra marcada em todos os cadastros ativos da tela (funcionários ou profissionais), um por vez, com confirmação, progresso, Parar e relatório). Nas duas listas, mostra TODOS os cadastros de uma vez, sem páginas ("Mostrando todos: N cadastros"; funciona com filtro, busca e letra). Também abre a aba pelo link (&Aba=Permissoes, desligado por padrão) e copia o link das permissões. Selo "Regra atual" no cabeçalho da aba. Opção "+ MEMED" (desligada por padrão; selo ao lado do "Salvar permissões"): acrescenta permissões ocultas que o Feegow não mostra na tela (padrão memedV e relatoriosprescricoesmemedV) ao "Salvar permissões" original, ao Salvar do Editar da regra e ao Restaurar. Os botões de regras não mexem nas permissões do funcionário. Regras de desconto ficam de fora. Já vem com o Core da Feegow Enhanced Suite; com o Core instalado, este avulso não é necessário.
+// @version      1.12.0
+// @description  No cadastro de funcionário e de profissional do Feegow (aba Permissões): botão "Reaplicar regra atual" (reaplica a regra predefinida que a pessoa já tem, clicando no próprio "Aplicar" da regra) e, à esquerda dele, ferramentas para os MODELOS de permissão (regras predefinidas): Backup das regras (arquivo JSON datado no seu PC, só leitura), Comparar com backup, Restaurar uma regra (prévia, padrão só repor o que falta, releitura e conferência) e Restaurar todas (travado até haver backup revisado e 10 restaurações individuais conferidas). Nas listas de funcionários e profissionais, mostra ao lado de cada cadastro ATIVO os botões "🔐 Permissões" (abre a aba Permissões em nova aba) e "♻️ Reaplicar" (abre e reaplica a regra marcada, uma vez só) e o botão "♻️ Reaplicar em todos (N)" à direita do filtro de status (reaplica a regra marcada em todos os cadastros ativos da tela (funcionários ou profissionais), um por vez, com confirmação, progresso, Parar e relatório). Nas duas listas, mostra TODOS os cadastros de uma vez, sem páginas ("Mostrando todos: N cadastros"; funciona com filtro, busca e letra). Também abre a aba pelo link (&Aba=Permissoes, desligado por padrão) e copia o link das permissões. Selo "Regra atual" no cabeçalho da aba. Opção "+ MEMED" (desligada por padrão; selo ao lado do "Salvar permissões"): acrescenta permissões ocultas que o Feegow não mostra na tela (padrão memedV e relatoriosprescricoesmemedV) ao "Salvar permissões" original, ao Salvar do Editar da regra e ao Restaurar. Permissões INDIVIDUAIS (1.11.0/1.12.0): nas listas, "💾 Backup de todos (N)" (segue o filtro, inclusive "Todos os status"; um por vez, Parar, para em 3 erros seguidos; arquivo JSON compacto no PC) e "🔎 Comparar com backup" (ganhou/perdeu, regra trocada, permissões novas; relatório .txt); na aba Permissões da pessoa, "Backup desta pessoa", "Comparar com backup" e "Restaurar esta pessoa" (prévia, padrão só repor o que falta, confirmação, grava pelo "Salvar permissões" original e relê para conferir; sem restaurar em massa). Os botões de regras não mexem nas permissões do funcionário. Regras de desconto ficam de fora. Já vem com o Core da Feegow Enhanced Suite; com o Core instalado, este avulso não é necessário.
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*
 // @match        https://feegow.com/*
@@ -18,7 +18,7 @@
 (function () {
     'use strict';
 
-    var VERSAO = '1.10.0';
+    var VERSAO = '1.12.0';
     var PREFIXO = '[HOC Reaplicar Permissões]';
 
     // Telas tratadas: cadastro de funcionário e de profissional (os dois têm regras predefinidas de permissões;
@@ -62,6 +62,20 @@
     // Mostrar todos os cadastros na lista, sem páginas (ligado por padrão).
     var ligadoTodos = raizDoc.getAttribute('data-hoc-cfg-todos') !== '0';
     var massaRodando = false;
+    // 1.11.0: botões "💾 Backup de todos (N)" e "🔎 Comparar com backup" nas listas (ligados por padrão; só '0' desliga).
+    var ligadoBtnBackupPessoas = raizDoc.getAttribute('data-hoc-cfg-btn-backup-pessoas') !== '0';
+    // Permissões individuais (pessoas): pausas, limites e chaves. A prévia local encurta as pausas.
+    var PESSOAS = {
+        pausaMinMs: 500, pausaMaxMs: 800,      // pausa entre uma pessoa e a próxima
+        maxErrosSeguidos: 3,                   // erros seguidos (sessão expirada) que param a leitura
+        esperaNavegacaoMs: 8000,               // depois do Salvar: sem a página navegar nesse tempo, confere na própria página
+        validadePendenteMs: 10 * 60 * 1000,    // conferência pendente (depois do Salvar com navegação) vale por 10 min
+        chavePendente: 'hoc_perm_pessoa_restauro_pendente',   // sessionStorage (só esta aba)
+        chaveAutor: 'hoc_regras_autor'
+    };
+    var ocupadoPessoa = false;
+    var NOTA_PESSOAS = 'O arquivo guarda o que a aba Permissões mostra: as caixinhas (marcadas e desmarcadas), a regra com ✓, os limites financeiros e os campos ocultos do formulário (sem o token de segurança). Permissões ocultas que a tela não mostra (ex.: MEMED), acessos por unidade e regras de desconto não entram.';
+    var AVISO_VALIDAR_PESSOA = '⚠ A validar no Feegow real: a gravação usa o próprio "Salvar permissões" do Feegow (o mesmo caminho do clique manual) e depois relê para conferir. Teste primeiro num cadastro de teste.';
     // (SÓ PROFISSIONAIS) Troca de regra ao reaplicar (origem -> destino, comparando o nome da regra sem acento/caixa/espaços extras) e
     // "profissional sem regra recebe MÉDICOS". A Suite grava as duas opções no <html>; sem a Suite valem os padrões.
     var TROCAS_PADRAO = [['Permissão Médicos Padrão', 'MÉDICOS'], ['Perfil Padrão', 'MÉDICOS']];
@@ -329,6 +343,7 @@
             '.hoc-perm-btn:focus-visible{outline:2px solid var(--w-color-border-highlight,#868e8e);outline-offset:2px;}',
             '.hoc-perm-btn.hoc-perm-reaplicar{color:var(--w-color-foreground-accent,#006453);border-color:rgba(0,100,83,.35);background:rgba(0,100,83,.07);}',
             '.hoc-perm-btn.hoc-perm-massa{height:28px;margin-left:12px;padding:0 12px;font-size:13px;align-self:center;}',
+            '.hoc-perm-btn.hoc-perm-pessoas{height:28px;margin-left:8px;padding:0 12px;font-size:13px;align-self:center;}',
             '.hoc-perm-btn[disabled]{opacity:.5;cursor:not-allowed;pointer-events:auto;}',
             '.hoc-perm-btn.hoc-perm-reaplicar:hover{background:rgba(0,100,83,.15);border-color:var(--w-color-foreground-accent,#006453);color:var(--w-color-foreground-accent,#006453);}'
         ].join('');
@@ -413,6 +428,7 @@
             if (tr) processarLinha(tr);
         }
         atualizarBotaoMassa(raiz);
+        atualizarBotoesPessoas(raiz);
     }
 
     // ---- Botão "Reaplicar em todos (N)" à direita do filtro de status ----
@@ -651,7 +667,7 @@
 
     function varrerListas() {
         if (!tela_lista()) return;
-        if (!ligadoBtnPerm && !ligadoBtnReaplicarLista && !ligadoListaAtivo && !ligadoBtnMassa && !ligadoTodos) return;
+        if (!ligadoBtnPerm && !ligadoBtnReaplicarLista && !ligadoListaAtivo && !ligadoBtnMassa && !ligadoTodos && !ligadoBtnBackupPessoas) return;
         for (var i = 0; i < HOSTS_LISTA.length; i++) {
             var hosts = document.querySelectorAll(HOSTS_LISTA[i]);
             for (var j = 0; j < hosts.length; j++) {
@@ -664,12 +680,12 @@
                 var filtroDisparou = filtroAtivoNoHost(hosts[j], raiz);
                 expandirNoHost(hosts[j], raiz, filtroDisparou);
                 if (ligadoTodos) ajustarPaginacao(raiz);
-                if (ligadoBtnPerm || ligadoBtnReaplicarLista || ligadoBtnMassa) processarRaiz(raiz);
+                if (ligadoBtnPerm || ligadoBtnReaplicarLista || ligadoBtnMassa || ligadoBtnBackupPessoas) processarRaiz(raiz);
             }
         }
     }
 
-    if (tela_lista() && (ligadoBtnPerm || ligadoBtnReaplicarLista || ligadoListaAtivo || ligadoBtnMassa || ligadoTodos)) {
+    if (tela_lista() && (ligadoBtnPerm || ligadoBtnReaplicarLista || ligadoListaAtivo || ligadoBtnMassa || ligadoTodos || ligadoBtnBackupPessoas)) {
         if (ligadoTodos) instalarHookTodos();
         varrerListas();
         new MutationObserver(agendarListas).observe(document.documentElement, { childList: true, subtree: true });
@@ -872,6 +888,997 @@
     }
 
     window.__hocPermMassa = { ler: lerPermissoesDe, parametros: parametrosDoAplicar, iniciar: iniciarMassa, funcionarios: funcionariosDaTela };
+
+    // =====================================================================
+    // 1.11.0 / 1.12.0: BACKUP, COMPARAR e RESTAURAR das permissões INDIVIDUAIS (funcionários e profissionais)
+    // =====================================================================
+    // Leitura: o mesmo pedido do "Reaplicar em todos" (pedidoPermissoes com corpo vazio = só renderiza a aba; nada é gravado).
+    // O leitor é genérico: toda caixinha com name+value do #frmPermissoes (marcada ou não), a regra com ✓, os selects
+    // (limitarecpag/limitarcontaspagar e outros), "Ocultar lançamento de particular" e os campos ocultos, NUNCA o token.
+    // Arquivo compacto: o universo de permissões (valores + rótulos) vai uma vez só; por pessoa, só os índices marcados,
+    // os valores fora do universo (extra), os do universo que não vieram no formulário dela (aus), financeiro e ocultos.
+    // Restaurar (só uma pessoa, na aba Permissões dela): marca/desmarca as caixinhas do formulário da PRÓPRIA página e
+    // clica no "Salvar permissões" original (o POST normal da página, o mesmo caminho do clique manual; o "+ MEMED"
+    // entra pelo listener de submit). Depois relê pelo servidor e confere (na mesma página ou quando ela recarregar).
+    // Restaurar em massa: não existe.
+
+    function chavePermissao(cb) {
+        var v = (cb.value == null || cb.value === '') ? 'on' : String(cb.value);
+        return cb.name === 'Permissoes' ? v : '@' + cb.name + '=' + v;
+    }
+    // Campos e botões do próprio módulo (barra, selo, ocultas extras do + MEMED) não fazem parte da pessoa.
+    function campoNosso(e) {
+        return e.hasAttribute('data-hoc-extra-oculta') || !!(e.closest && e.closest('.hoc-pessoa-barra, .hoc-regras-grupo, [data-hoc-extras]'));
+    }
+    function rotuloPessoa(cb) {
+        var lab = cb.closest('label');
+        var t = lab ? limpar(lab.textContent) : '';
+        if (!t && cb.id) {
+            try { var l2 = cb.ownerDocument.querySelector('label[for="' + cb.id.replace(/"/g, '') + '"]'); t = l2 ? limpar(l2.textContent) : ''; } catch (e) { t = ''; }
+        }
+        return t || rotuloCheckbox(cb);
+    }
+    function opcoesMarcadas(sel) {
+        return Array.prototype.filter.call(sel.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+    }
+
+    // Lê o formulário de permissões de UMA pessoa (resposta do ajxContent interpretada, ou a página aberta).
+    // doc: o Document (para achar a regra com ✓). Usa .checked/.selected (o que o navegador mandaria no Salvar).
+    function lerFormPessoa(form, doc) {
+        var universo = [], marcadas = [], rotulos = {}, desabilitadas = [], vistos = {};
+        var fin = {}, sel = {}, ocultos = {};
+        var cbs = form.querySelectorAll('input[type="checkbox"][name]');
+        for (var i = 0; i < cbs.length; i++) {
+            var cb = cbs[i];
+            if (campoNosso(cb)) continue;
+            if (cb.name === 'OcultarLanctoParticular') { fin.oc = !!cb.checked; continue; }
+            var v = chavePermissao(cb);
+            if (vistos[v]) { if (cb.checked && marcadas.indexOf(v) < 0) marcadas.push(v); continue; }
+            vistos[v] = true;
+            universo.push(v);
+            rotulos[v] = rotuloPessoa(cb);
+            if (cb.checked) marcadas.push(v);
+            if (cb.disabled) desabilitadas.push(v);
+        }
+        Array.prototype.forEach.call(form.querySelectorAll('select[name]'), function (s) {
+            if (campoNosso(s)) return;
+            if (s.name === 'limitarecpag') fin.lr = opcoesMarcadas(s);
+            else if (s.name === 'limitarcontaspagar') fin.lc = opcoesMarcadas(s);
+            else sel[s.name] = opcoesMarcadas(s);
+        });
+        Array.prototype.forEach.call(form.querySelectorAll('input[type="hidden"][name]'), function (h) {
+            if (campoNosso(h) || /csrf|token/i.test(h.name)) return;   // o token de segurança nunca entra
+            if (ocultos.hasOwnProperty(h.name)) {
+                if (!Array.isArray(ocultos[h.name])) ocultos[h.name] = [ocultos[h.name]];
+                ocultos[h.name].push(h.value);
+            } else ocultos[h.name] = h.value;
+        });
+        var r = null;
+        try { r = doc ? regraAtual(doc) : null; } catch (e) { r = null; }
+        return { universo: universo, marcadas: marcadas, rotulos: rotulos, desabilitadas: desabilitadas, fin: fin, sel: sel, ocultos: ocultos,
+            regra: r ? { nome: r.nome, aplicaRegra: r.aplicaRegra } : null };
+    }
+
+    function pareceLogin(doc) {
+        return !!doc.querySelector('input[type="password"], form#login, form[action*="login" i]');
+    }
+    function rotuloEstado(estado) {
+        var e = String(estado || '').toLowerCase();
+        return e === 'disabled' ? 'desabilitado' : (e === 'inactive' ? 'inativo' : (e || '?'));
+    }
+
+    // Lê a aba Permissões de uma pessoa sem abrir nada (só leitura). estado: data-state da lista ('' se não se sabe).
+    // Devolve {ok:true, leitura, nome} | {ok:false, semAcesso:true, motivo} (inativo/desabilitado sem formulário) | {ok:false, motivo}.
+    function lerPessoaAgora(id, tipo, estado) {
+        return pedidoPermissoes(id, null, tipo).then(function (res) {
+            if (!res.ok) return { ok: false, motivo: res.motivo };
+            var doc = new DOMParser().parseFromString(res.html, 'text/html');
+            var form = doc.getElementById('frmPermissoes');
+            var inativo = !!ESTADOS_INATIVOS[String(estado || '').toLowerCase()];
+            if (!form) {
+                if (pareceLogin(doc)) return { ok: false, motivo: 'sessão expirada (veio a tela de login)' };
+                if (inativo) return { ok: false, semAcesso: true, motivo: 'sem formulário de permissões (cadastro ' + rotuloEstado(estado) + ')' };
+                return { ok: false, motivo: 'a aba Permissões não veio (sessão expirada ou sem acesso?)' };
+            }
+            var leitura = lerFormPessoa(form, doc);
+            if (!leitura.universo.length) {
+                if (inativo) return { ok: false, semAcesso: true, motivo: 'formulário sem permissões (cadastro ' + rotuloEstado(estado) + ')' };
+                return { ok: false, motivo: 'formulário sem nenhuma permissão (leitura suspeita)' };
+            }
+            var h = form.querySelector('.panel-heading');
+            var nome = h ? nomeFuncionario(h) : '';
+            return { ok: true, leitura: leitura, nome: nome === 'este cadastro' ? '' : nome };
+        });
+    }
+
+    // ---------- arquivo compacto ----------
+
+    function ativoDoEstado(estado) {
+        var e = String(estado || '').toLowerCase();
+        return e ? !ESTADOS_INATIVOS[e] : null;
+    }
+    function infoExtras() {
+        try { var c = configExtras(); return { ligado: c.ligado, ids: c.ids }; } catch (e) { return { ligado: false, ids: [] }; }
+    }
+
+    function pessoaParaArquivo(alvo, leitura, U) {
+        if (!U.valores.length) {
+            leitura.universo.forEach(function (v) { U.pos[v] = U.valores.length; U.valores.push(v); U.rotulos.push(leitura.rotulos[v] || v); });
+        }
+        var marc = conjunto(leitura.marcadas), pres = conjunto(leitura.universo);
+        var m = [], extra = [], aus = [];
+        leitura.universo.forEach(function (v) {
+            if (U.pos[v] == null) extra.push({ v: v, r: leitura.rotulos[v] || v, c: marc[v] ? 1 : 0 });
+            else if (marc[v]) m.push(U.pos[v]);
+        });
+        m.sort(function (a, b) { return a - b; });
+        U.valores.forEach(function (v, i) { if (!pres[v]) aus.push(i); });
+        var p = { t: alvo.tipo, id: String(alvo.id), nome: alvo.nome || '', estado: alvo.estado || '', ativo: ativoDoEstado(alvo.estado),
+            regra: leitura.regra, n: leitura.universo.length, nm: leitura.marcadas.length, m: m };
+        if (extra.length) p.extra = extra;
+        if (aus.length) p.aus = aus;
+        if (leitura.desabilitadas.length) p.des = leitura.desabilitadas.slice();
+        if (Object.keys(leitura.fin).length) p.fin = leitura.fin;
+        if (Object.keys(leitura.sel).length) p.sel = leitura.sel;
+        if (Object.keys(leitura.ocultos).length) p.ocultos = leitura.ocultos;
+        return p;
+    }
+
+    // o = {origem, lista, filtro, autor, nota, esperadas, itens:[{alvo, res}], parado, abortado}
+    function montarArquivoPessoas(o) {
+        var U = { valores: [], rotulos: [], pos: {} }, pessoas = {}, erros = [], semAcesso = 0, lidas = 0;
+        o.itens.forEach(function (it) {
+            var a = it.alvo, chave = a.tipo + ':' + a.id;
+            if (it.res.ok) { pessoas[chave] = pessoaParaArquivo(a, it.res.leitura, U); lidas++; }
+            else if (it.res.semAcesso) {
+                pessoas[chave] = { t: a.tipo, id: String(a.id), nome: a.nome || '', estado: a.estado || '', ativo: ativoDoEstado(a.estado), semForm: 1, motivo: it.res.motivo };
+                semAcesso++;
+            } else erros.push({ chave: chave, id: String(a.id), nome: a.nome || '', motivo: it.res.motivo });
+        });
+        var naoProcessados = Math.max(0, o.esperadas - o.itens.length);
+        var completo = !erros.length && !naoProcessados && !o.parado && !o.abortado;
+        var agora = new Date();
+        var arq = {
+            tipo: 'feegow-permissoes-pessoas-backup',
+            formato: 1,
+            versaoScript: VERSAO,
+            origem: o.origem || 'backup',
+            data: agora.toISOString(),
+            dataLocal: dataBR(agora.toISOString()),
+            autor: o.autor || '',
+            nota: o.nota || '',
+            lista: o.lista || '',
+            filtro: o.filtro || null,
+            esperadas: o.esperadas,
+            lidas: lidas,
+            semAcesso: semAcesso,
+            naoProcessados: naoProcessados,
+            status: completo ? 'COMPLETO' : 'INCOMPLETO',
+            motivoIncompleto: completo ? '' : (o.abortado ? 'parado sozinho: ' + o.abortado : (o.parado ? 'parado pelo usuário' : (erros.length ? erros.length + ' erro(s) de leitura' : 'não processados'))),
+            erros: erros,
+            conteudo: NOTA_PESSOAS,
+            extrasOcultos: infoExtras(),
+            hash: '',
+            universo: { valores: U.valores, rotulos: U.rotulos },
+            pessoas: pessoas
+        };
+        arq.hash = hashTexto(JSON.stringify({ u: arq.universo, p: pessoas }));
+        return arq;
+    }
+
+    function nomeArquivoPessoas(arq) {
+        return 'feegow-permissoes-pessoas-' + carimbo() + (arq.status === 'COMPLETO' ? '' : '-INCOMPLETO') + '.json';
+    }
+
+    // Normaliza o arquivo para {cab, pessoas:{'Tipo:id': {tipo,id,nome,estado,regra,universo[],marcadas[],rotulos{},fin,sel,ocultos,desabilitadas} | {semForm}}}.
+    function normalizarBackupPessoas(obj) {
+        if (!obj || typeof obj !== 'object') throw new Error('arquivo vazio ou inválido');
+        if (obj.tipo !== 'feegow-permissoes-pessoas-backup' || !obj.universo || !obj.pessoas) {
+            if (obj.tipo === 'feegow-regras-backup' || obj.compacto) throw new Error('este é um backup das REGRAS; aqui vai o backup das pessoas (feegow-permissoes-pessoas-...json)');
+            throw new Error('não é um backup de permissões das pessoas do Feegow Enhanced Suite');
+        }
+        var U = obj.universo.valores || [], RT = obj.universo.rotulos || [];
+        var pessoas = {};
+        Object.keys(obj.pessoas).forEach(function (ch) {
+            var p = obj.pessoas[ch];
+            var base = { chave: ch, tipo: p.t, id: String(p.id), nome: p.nome || '', estado: p.estado || '', regra: p.regra || null };
+            if (p.semForm) { base.semForm = true; base.motivo = p.motivo || ''; pessoas[ch] = base; return; }
+            var aus = conjunto(p.aus || []);
+            var rotulos = {}, universo = [], marcadas = [];
+            U.forEach(function (v, i) { if (aus[i]) return; universo.push(v); rotulos[v] = RT[i] || v; });
+            (p.m || []).forEach(function (i) { if (U[i] != null && !aus[i]) marcadas.push(U[i]); });
+            (p.extra || []).forEach(function (x) { universo.push(x.v); rotulos[x.v] = x.r || x.v; if (x.c) marcadas.push(x.v); });
+            base.universo = universo; base.marcadas = marcadas; base.rotulos = rotulos;
+            base.fin = p.fin || {}; base.sel = p.sel || {}; base.ocultos = p.ocultos || {}; base.desabilitadas = p.des || [];
+            pessoas[ch] = base;
+        });
+        var cab = {};
+        Object.keys(obj).forEach(function (k) { if (k !== 'universo' && k !== 'pessoas') cab[k] = obj[k]; });
+        return { cab: cab, pessoas: pessoas };
+    }
+
+    function descreverBackupPessoas(b) {
+        if (!b) return 'nenhum';
+        var c = b.cab;
+        return dataBR(c.data) + ' · ' + (c.lista || '?') + ' · ' + (c.lidas != null ? c.lidas : '?') + '/' + (c.esperadas != null ? c.esperadas : '?') + ' lidas · ' + (c.status || '?') +
+            (c.autor ? ' · por ' + c.autor : '') + (c.nota ? ' · "' + c.nota + '"' : '') + (c.arquivoCarregado ? ' · ' + c.arquivoCarregado : '');
+    }
+
+    // ---------- diferença ----------
+
+    function comoRegra(p) {
+        var f = p.fin || {};
+        return { universo: p.universo, marcadas: p.marcadas, rotulos: p.rotulos, limitarecpag: f.lr || [], limitarcontaspagar: f.lc || [], ocultar: !!f.oc, nome: '' };
+    }
+    // atual = leitura de agora; antigo = pessoa do backup (normalizada).
+    function diffPessoa(atual, antigo) {
+        var d = diffRegra(comoRegra(atual), comoRegra(antigo));
+        d.regraAgora = atual.regra ? atual.regra.nome : '';
+        d.regraBackup = antigo.regra ? antigo.regra.nome : '';
+        d.regraMudou = normNomeRegra(d.regraAgora) !== normNomeRegra(d.regraBackup);
+        d.mudou = d.mudou || d.regraMudou;
+        return d;
+    }
+    function descreverFinPessoa(d, atual, antigo) {
+        var fa = atual.fin || {}, fb = antigo.fin || {};
+        return d.financeiro.map(function (k) {
+            if (k === 'OcultarLanctoParticular') return 'Ocultar lançamento de particular: agora ' + (fa.oc ? 'SIM' : 'NÃO') + ' → backup ' + (fb.oc ? 'SIM' : 'NÃO');
+            var c = k === 'limitarecpag' ? 'lr' : 'lc';
+            return k + ': agora [' + (fa[c] || []).join(' ') + '] → backup [' + (fb[c] || []).join(' ') + ']';
+        });
+    }
+    // titulos (opcional): textos próprios da prévia do Restaurar.
+    function secoesDiffPessoa(d, atual, antigo, titulos) {
+        titulos = titulos || {};
+        var marcAgora = conjunto(atual.marcadas);
+        var s = [];
+        if (d.regraMudou) s.push({ titulo: titulos.regra || 'Regra marcada (✓) mudou', classe: 'hoc-rg-novas', itens: ['agora: ' + (d.regraAgora || 'sem regra') + ' · no backup: ' + (d.regraBackup || 'sem regra')] });
+        s.push({ titulo: titulos.perdeu || 'PERDEU (marcada no backup, desmarcada agora)', classe: 'hoc-rg-perdeu', itens: d.perdeu.map(function (v) { return rot(antigo, v, atual); }) });
+        s.push({ titulo: titulos.ganhou || 'GANHOU (marcada agora, desmarcada no backup)', classe: 'hoc-rg-ganhou', itens: d.ganhou.map(function (v) { return rot(atual, v, antigo); }) });
+        s.push({ titulo: titulos.novas || 'Permissões NOVAS do Feegow (não existiam no backup)', classe: 'hoc-rg-novas', itens: d.novas.map(function (v) { return rot(atual, v) + (marcAgora[v] ? ' [marcada]' : ' [desmarcada]'); }) });
+        s.push({ titulo: titulos.sumiram || 'Permissões que não existem mais no formulário', classe: '', itens: d.sumiram.map(function (v) { return rot(antigo, v); }) });
+        s.push({ titulo: titulos.fin || 'Campos financeiros diferentes', classe: 'hoc-rg-perdeu', itens: descreverFinPessoa(d, atual, antigo) });
+        return s.filter(function (x) { return x.itens.length || x.sempre; });
+    }
+    // Bloco visual + linhas de texto de uma pessoa.
+    function blocoPessoa(titulo, secoes, linhas) {
+        var bloco = el('div', { classe: 'hoc-rg-bloco' }, [el('h5', { texto: titulo })]);
+        linhas.push('* ' + titulo);
+        secoes.forEach(function (s) {
+            bloco.appendChild(el('div', { classe: s.classe, texto: s.titulo + ' (' + s.itens.length + '):' }));
+            bloco.appendChild(listaUl(s.itens, s.classe));
+            linhas.push('  ' + s.titulo + ' (' + s.itens.length + '):');
+            s.itens.forEach(function (t) { linhas.push('    - ' + t); });
+        });
+        linhas.push('');
+        return bloco;
+    }
+
+    // ---------- escolher o arquivo do backup das pessoas ----------
+
+    var ultimoBackupPessoas = null;   // último arquivo de pessoas feito ou carregado NESTA página (só na memória; não fica no navegador)
+
+    function seletorBackupPessoas(j, aoMudar) {
+        var escolhido = ultimoBackupPessoas;
+        var info = el('div', { 'data-hoc-info-pessoas': '1', texto: escolhido ? 'Backup: ' + descreverBackupPessoas(escolhido) : 'Nenhum backup das pessoas carregado. Escolha o arquivo feegow-permissoes-pessoas-...json (ou feegow-permissoes-pessoa-...json).' });
+        var arquivo = el('input', { type: 'file', accept: '.json,application/json', estilo: 'display:none', 'data-hoc-arquivo-pessoas': '1' });
+        var bArq = el('button', { type: 'button', classe: 'btn btn-xs btn-default', texto: 'Carregar arquivo JSON...' });
+        bArq.addEventListener('click', function () { arquivo.click(); });
+        arquivo.addEventListener('change', function () {
+            var f = arquivo.files && arquivo.files[0];
+            if (!f) return;
+            var leitor = new FileReader();
+            leitor.onload = function () {
+                try {
+                    escolhido = normalizarBackupPessoas(JSON.parse(String(leitor.result)));
+                    escolhido.cab.arquivoCarregado = f.name;
+                    ultimoBackupPessoas = escolhido;
+                    info.textContent = 'Backup: ' + descreverBackupPessoas(escolhido);
+                } catch (e) {
+                    info.textContent = 'Arquivo inválido: ' + (e && e.message || e);
+                    escolhido = null;
+                }
+                if (aoMudar) aoMudar(escolhido);
+            };
+            leitor.readAsText(f, 'utf-8');
+        });
+        j.corpo.appendChild(el('div', { classe: 'hoc-rg-bloco' }, [info, el('div', { estilo: 'margin-top:4px' }, [bArq, arquivo])]));
+        return function () { return escolhido; };
+    }
+
+    // ---------- listas: quem está na tela (segue o filtro, inclusive "Todos os status") ----------
+
+    function pessoasDaTela(raiz) {
+        var achados = [], vistos = {};
+        var badges = raiz.querySelectorAll('[data-testid="access-state-badge"]');
+        for (var i = 0; i < badges.length; i++) {
+            var tr = badges[i].closest('tr');
+            var a = tr && tr.querySelector('a[href*="Pers=1"][href*="I="]');
+            if (!a) continue;
+            var u;
+            try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { continue; }
+            var p = (u.searchParams.get('P') || '').toLowerCase();
+            var id = u.searchParams.get('I') || '';
+            if (!/^\d+$/.test(id) || (p !== 'funcionarios' && p !== 'profissionais') || vistos[id]) continue;
+            vistos[id] = true;
+            var tipo = p === 'funcionarios' ? 'Funcionarios' : 'Profissionais';
+            achados.push({ id: id, tipo: tipo, estado: String(badges[i].getAttribute('data-state') || '').toLowerCase(),
+                nome: limpar(a.textContent) || (tipo === 'Profissionais' ? 'Profissional ' : 'Funcionário ') + id });
+        }
+        return achados;
+    }
+    function tipoDaLista(raiz, alvos) {
+        if (raiz.host && raiz.host.tagName) return raiz.host.tagName.toLowerCase() === 'feegow-professionals-list' ? 'Profissionais' : 'Funcionarios';
+        return alvos[0] ? alvos[0].tipo : tipoDaTela();
+    }
+    function filtroDaLista(raiz) {
+        var sel = raiz.querySelector('select[aria-label="Filtrar por status de acesso"]');
+        var busca = raiz.querySelector('input[type="search"]');
+        var op = sel && sel.options[sel.selectedIndex];
+        return { status: sel ? sel.value : null, texto: op ? limpar(op.textContent) : '', busca: busca ? busca.value : '' };
+    }
+    function textoFiltro(f) {
+        if (!f) return '-';
+        return (f.texto || f.status || 'sem filtro') + (f.busca ? ' · busca "' + f.busca + '"' : '');
+    }
+
+    // Botões "💾 Backup de todos (N)" e "🔎 Comparar com backup", à direita do "♻️ Reaplicar em todos".
+    function atualizarBotoesPessoas(raiz) {
+        var sel = raiz.querySelector('select[aria-label="Filtrar por status de acesso"]');
+        var lab = sel && (sel.closest('label') || sel);
+        var pai = lab && lab.parentNode;
+        var antigos = pai ? pai.querySelectorAll('.hoc-perm-pessoas') : [];
+        if (!pai || !ligadoBtnBackupPessoas) { Array.prototype.forEach.call(antigos, function (b) { b.remove(); }); return; }
+        var alvos = pessoasDaTela(raiz);
+        var ehProf = tipoDaLista(raiz, alvos) === 'Profissionais';
+        var quem = ehProf ? 'profissionais' : 'funcionários';
+        var n = alvos.length;
+        var carregando = !!raiz.host && expansaoEmCurso(raiz.host);
+        var defs = [
+            { chave: 'backup', texto: '💾 Backup de todos (' + n + ')',
+                titulo: n ? 'Baixa um arquivo JSON com as permissões individuais (aba Permissões) dos ' + n + ' ' + quem + ' desta lista (segue o filtro de status, inclusive "Todos os status"), um por vez. Só leitura.' : 'Nenhum cadastro na tela.',
+                acao: iniciarBackupPessoas },
+            { chave: 'comparar', texto: '🔎 Comparar com backup',
+                titulo: n ? 'Lê de novo as permissões dos ' + n + ' ' + quem + ' desta lista e mostra, por pessoa, o que ganhou e perdeu desde um backup (arquivo JSON). Só leitura.' : 'Nenhum cadastro na tela.',
+                acao: iniciarCompararPessoas }
+        ];
+        var ancora = pai.querySelector('.hoc-perm-massa') || lab;
+        defs.forEach(function (d) {
+            var b = pai.querySelector('.hoc-perm-pessoas[data-hoc-pessoas="' + d.chave + '"]');
+            if (!b) {
+                b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'hoc-perm-btn hoc-perm-pessoas';
+                b.setAttribute('data-hoc-pessoas', d.chave);
+                b.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    if (b.disabled) return;
+                    d.acao(raiz);
+                });
+            }
+            if (b.previousSibling !== ancora) pai.insertBefore(b, ancora.nextSibling);
+            ancora = b;
+            var titulo = carregando ? 'Carregando todos os cadastros da lista...' : d.titulo;
+            if (b.textContent !== d.texto) b.textContent = d.texto;
+            if (b.title !== titulo) b.title = titulo;
+            var desab = !n || massaRodando || carregando;
+            if (b.disabled !== desab) b.disabled = desab;
+        });
+    }
+
+    function pausaPessoas() {
+        var a = PESSOAS.pausaMinMs, b = Math.max(a, PESSOAS.pausaMaxMs);
+        return new Promise(function (r) { setTimeout(r, a + Math.floor(Math.random() * (b - a + 1))); });
+    }
+
+    // Lê as pessoas uma por vez na janela j (progresso, lista e Parar). Para sozinho depois de PESSOAS.maxErrosSeguidos
+    // erros seguidos (sessão expirada). Devolve Promise<{itens:[{alvo,res}], parado, abortado}>.
+    function lerPessoasEmSequencia(j, alvos, verbo) {
+        cssMassa();
+        massaRodando = true;
+        agendarListas();
+        j.travada = true;
+        var atual = el('p', { classe: 'hoc-massa-atual', texto: 'Preparando...' });
+        j.corpo.appendChild(atual);
+        var prog = barraProgresso(j);
+        var resumo = el('p', { classe: 'hoc-massa-resumo' });
+        var ul = el('ul', { classe: 'hoc-massa-lista' });
+        j.corpo.appendChild(resumo);
+        j.corpo.appendChild(ul);
+        var parar = false, itens = [], seguidos = 0, abortado = '';
+        var c = { ok: 0, sem: 0, erro: 0 };
+        j.limparRodape();
+        var bParar = j.botao('Parar', 'btn-default', function () { parar = true; bParar.disabled = true; bParar.textContent = 'Parando...'; });
+        var lis = alvos.map(function (a) {
+            var li = el('li', { classe: 'pend' }, [el('span', { texto: a.nome }), el('span', { texto: 'aguardando' })]);
+            ul.appendChild(li);
+            return li;
+        });
+        function marcar(i, classe, txt) { lis[i].className = classe; lis[i].lastChild.textContent = txt; }
+        function desenharResumo() { resumo.textContent = 'Lidos: ' + c.ok + ' · Sem acesso: ' + c.sem + ' · Erros: ' + c.erro; }
+        desenharResumo();
+        prog(0, alvos.length, '');
+        function proximo(i) {
+            if (parar || abortado || i >= alvos.length) return Promise.resolve();
+            var a = alvos[i];
+            atual.textContent = verbo + ' ' + (i + 1) + ' de ' + alvos.length + ': ' + a.nome;
+            return lerPessoaAgora(a.id, a.tipo, a.estado).catch(function (e) {
+                return { ok: false, motivo: 'erro: ' + (e && e.message || e) };
+            }).then(function (res) {
+                itens.push({ alvo: a, res: res });
+                if (res.ok) {
+                    c.ok++; seguidos = 0;
+                    marcar(i, 'ok', res.leitura.marcadas.length + ' de ' + res.leitura.universo.length + ' marcadas · ' + (res.leitura.regra ? res.leitura.regra.nome : 'sem regra'));
+                } else if (res.semAcesso) {
+                    c.sem++; seguidos = 0;
+                    marcar(i, 'sem', res.motivo);
+                } else {
+                    c.erro++; seguidos++;
+                    marcar(i, 'erro', 'erro: ' + res.motivo);
+                    if (seguidos >= PESSOAS.maxErrosSeguidos) abortado = seguidos + ' erros seguidos (último: ' + res.motivo + ')';
+                }
+                desenharResumo();
+                prog(i + 1, alvos.length, '');
+                if (parar || abortado || i + 1 >= alvos.length) return null;
+                return pausaPessoas();
+            }).then(function () { return proximo(i + 1); });
+        }
+        return proximo(0).then(function () {
+            massaRodando = false;
+            agendarListas();
+            j.travada = false;
+            j.limparRodape();
+            lis.forEach(function (li, i) { if (i >= itens.length) marcar(i, 'pend', 'não processado' + (parar ? ' (parado)' : (abortado ? ' (parou sozinho)' : ''))); });
+            atual.textContent = abortado ? '✖ Parei sozinho: ' + abortado + '. Provável sessão expirada: entre de novo no Feegow e repita.'
+                : (parar ? 'Parado pelo usuário.' : 'Terminou: ' + alvos.length + ' cadastros.');
+            return { itens: itens, parado: parar, abortado: abortado };
+        });
+    }
+
+    function janelaAutorPessoas(titulo, texto, textoOk) {
+        return new Promise(function (resolve) {
+            var j = abrirJanela(titulo);
+            j.corpo.appendChild(el('p', { texto: texto }));
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: '⚠ ' + NOTA_PESSOAS }));
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: 'LGPD: o arquivo tem os nomes dos cadastros. Guarde só no PC (Downloads ou pasta segura); não mande por WhatsApp/e-mail nem coloque em repositório.' }));
+            var autor = el('input', { type: 'text', value: lerGuardado(PESSOAS.chaveAutor, '') || nomeUsuarioLogado() });
+            var nota = el('input', { type: 'text', placeholder: 'opcional, ex.: antes de mexer nas permissões da recepção' });
+            j.corpo.appendChild(el('label', { classe: 'hoc-rg-campo' }, ['Autor (quem está fazendo o backup)', autor]));
+            j.corpo.appendChild(el('label', { classe: 'hoc-rg-campo' }, ['Nota', nota]));
+            j.botao('Cancelar', 'btn-default', function () { j.fechar(); resolve(null); });
+            j.botao(textoOk, 'btn-primary', function () {
+                var a = limpar(autor.value);
+                if (a) gravarGuardado(PESSOAS.chaveAutor, a);
+                resolve({ autor: a, nota: limpar(nota.value), janela: j });
+            });
+            autor.focus();
+        });
+    }
+
+    function textoRelatorioBackupPessoas(arq, r) {
+        var linhas = ['Backup das permissões das pessoas (' + arq.dataLocal + ')',
+            'Lista: ' + arq.lista + ' · filtro: ' + textoFiltro(arq.filtro),
+            'Status: ' + arq.status + (arq.motivoIncompleto ? ' (' + arq.motivoIncompleto + ')' : '') + ' · lidas ' + arq.lidas + '/' + arq.esperadas + ' · sem acesso ' + arq.semAcesso + ' · erros ' + arq.erros.length + ' · não processados ' + arq.naoProcessados,
+            'Arquivo: ' + arq.arquivo + ' · hash ' + arq.hash, NOTA_PESSOAS, ''];
+        r.itens.forEach(function (it) {
+            var x = it.res;
+            linhas.push(it.alvo.nome + ' (' + it.alvo.id + '): ' + (x.ok ? x.leitura.marcadas.length + ' de ' + x.leitura.universo.length + ' marcadas · ' + (x.leitura.regra ? 'regra ' + x.leitura.regra.nome : 'sem regra') : (x.semAcesso ? 'sem acesso: ' : 'ERRO: ') + x.motivo));
+        });
+        return linhas.join('\r\n');
+    }
+
+    function iniciarBackupPessoas(raiz) {
+        if (massaRodando) return;
+        if (raiz.host && expansaoEmCurso(raiz.host)) { aviso('A lista ainda está carregando todos os cadastros. Tente de novo em instantes.', 'erro', 5000); return; }
+        var alvos = pessoasDaTela(raiz);
+        if (!alvos.length) { aviso('Nenhum cadastro na tela. Nada foi feito.', 'erro', 6000); return; }
+        var lista = tipoDaLista(raiz, alvos), filtro = filtroDaLista(raiz);
+        var quem = lista === 'Profissionais' ? 'profissionais' : 'funcionários';
+        janelaAutorPessoas('Backup das permissões de ' + alvos.length + ' ' + quem,
+            'Lê a aba Permissões de cada um dos ' + alvos.length + ' ' + quem + ' desta lista (filtro: ' + textoFiltro(filtro) + '), um por vez, só leitura, e baixa um arquivo JSON datado para o seu PC. Não altera nada no Feegow.',
+            'Começar').then(function (dados) {
+            if (!dados) return;
+            var j = dados.janela;
+            j.titulo.textContent = 'Backup das permissões: ' + alvos.length + ' ' + quem;
+            j.corpo.innerHTML = '';
+            return lerPessoasEmSequencia(j, alvos, 'Lendo').then(function (r) {
+                var arq = montarArquivoPessoas({ origem: 'backup', lista: lista, filtro: filtro, autor: dados.autor, nota: dados.nota,
+                    esperadas: alvos.length, itens: r.itens, parado: r.parado, abortado: r.abortado });
+                arq.arquivo = nomeArquivoPessoas(arq);
+                baixarArquivo(arq.arquivo, JSON.stringify(arq));
+                try { ultimoBackupPessoas = normalizarBackupPessoas(arq); ultimoBackupPessoas.cab.arquivoCarregado = arq.arquivo; } catch (e) { /* noop */ }
+                var completo = arq.status === 'COMPLETO';
+                var nos = [
+                    el('div', { classe: completo ? 'hoc-rg-ok' : 'hoc-rg-erro', texto: (completo ? '✔ Backup COMPLETO: ' : '✖ Backup INCOMPLETO: ') + arq.lidas + ' lidos, ' + arq.semAcesso + ' sem acesso, ' + arq.erros.length + ' erro(s), ' + arq.naoProcessados + ' não processado(s) de ' + arq.esperadas + '.' + (completo ? '' : ' (' + arq.motivoIncompleto + ')') }),
+                    el('p', { texto: 'Arquivo baixado: ' + arq.arquivo + ' (pasta de Downloads do navegador). ' + (completo ? 'Guarde-o fora do Feegow; ele é a cópia de segurança das permissões individuais.' : 'Ele tem só o que foi lido; faça de novo para ter o backup completo.') })
+                ];
+                nos.reverse().forEach(function (n) { j.corpo.insertBefore(n, j.corpo.firstChild); });
+                var txt = textoRelatorioBackupPessoas(arq, r);
+                window.__hocUltimoRelatorioBackupPessoas = txt;
+                j.botao('Baixar relatório (.txt)', 'btn-default', function () {
+                    baixarArquivo(arq.arquivo.replace(/\.json$/, '-relatorio.txt'), txt, 'text/plain;charset=utf-8');
+                });
+                j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+            });
+        }).catch(function (e) {
+            massaRodando = false;
+            aviso('Erro no backup: ' + (e && e.message || e), 'erro', 8000);
+        });
+    }
+
+    function iniciarCompararPessoas(raiz) {
+        if (massaRodando) return;
+        if (raiz.host && expansaoEmCurso(raiz.host)) { aviso('A lista ainda está carregando todos os cadastros. Tente de novo em instantes.', 'erro', 5000); return; }
+        var alvos = pessoasDaTela(raiz);
+        if (!alvos.length) { aviso('Nenhum cadastro na tela. Nada foi feito.', 'erro', 6000); return; }
+        var lista = tipoDaLista(raiz, alvos);
+        var quem = lista === 'Profissionais' ? 'profissionais' : 'funcionários';
+        var j = abrirJanela('Comparar as permissões de ' + alvos.length + ' ' + quem + ' com um backup');
+        j.corpo.appendChild(el('p', { texto: 'Lê de novo a aba Permissões de cada cadastro desta lista (só leitura) e mostra, por pessoa, o que ganhou e perdeu, se a regra marcada mudou e as permissões novas do Feegow. Não altera nada.' }));
+        var pegar = seletorBackupPessoas(j);
+        j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
+        j.botao('Comparar', 'btn-primary', function () {
+            var b = pegar();
+            if (!b) { aviso('Carregue primeiro o arquivo do backup das pessoas.', 'erro', 6000); return; }
+            j.corpo.innerHTML = '';
+            lerPessoasEmSequencia(j, alvos, 'Comparando').then(function (r) {
+                var rel = relatorioCompararPessoas(r, b, alvos, lista);
+                j.corpo.innerHTML = '';
+                rel.nos.forEach(function (n) { j.corpo.appendChild(n); });
+                window.__hocUltimoRelatorioCompararPessoas = rel.texto;
+                j.botao('Baixar relatório (.txt)', 'btn-default', function () {
+                    baixarArquivo('feegow-permissoes-pessoas-comparacao-' + carimbo() + '.txt', rel.texto, 'text/plain;charset=utf-8');
+                });
+                j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+            });
+        });
+    }
+
+    function relatorioCompararPessoas(r, b, alvos, lista) {
+        var nos = [], linhas = [];
+        var cab = 'Comparação com o backup de ' + descreverBackupPessoas(b);
+        linhas.push(cab, NOTA_PESSOAS, '');
+        nos.push(el('p', { texto: cab }));
+        var mudaram = 0, iguais = 0, novos = [], erros = [];
+        r.itens.forEach(function (it) {
+            var ch = it.alvo.tipo + ':' + it.alvo.id, antigo = b.pessoas[ch];
+            var nomeP = it.alvo.nome + ' (' + it.alvo.id + ')';
+            if (!it.res.ok && !it.res.semAcesso) { erros.push(nomeP + ': ' + it.res.motivo); return; }
+            if (!antigo) { novos.push(nomeP + (it.res.ok ? '' : ' (sem acesso)')); return; }
+            if (!it.res.ok) {   // sem acesso agora
+                if (antigo.semForm) { iguais++; return; }
+                mudaram++;
+                nos.push(blocoPessoa(nomeP, [{ titulo: 'Agora sem formulário de permissões', classe: 'hoc-rg-perdeu', itens: [it.res.motivo + '; no backup tinha ' + antigo.marcadas.length + ' marcadas'] }], linhas));
+                return;
+            }
+            if (antigo.semForm) {
+                mudaram++;
+                nos.push(blocoPessoa(nomeP, [{ titulo: 'No backup estava sem formulário', classe: 'hoc-rg-novas', itens: ['agora tem ' + it.res.leitura.marcadas.length + ' marcadas'] }], linhas));
+                return;
+            }
+            var d = diffPessoa(it.res.leitura, antigo);
+            if (!d.mudou) { iguais++; return; }
+            mudaram++;
+            nos.push(blocoPessoa(nomeP, secoesDiffPessoa(d, it.res.leitura, antigo), linhas));
+        });
+        if (novos.length) {
+            nos.push(el('div', { classe: 'hoc-rg-bloco' }, [el('h5', { classe: 'hoc-rg-novas', texto: 'Cadastros que não estão no backup (' + novos.length + '):' }), listaUl(novos)]));
+            linhas.push('Cadastros que não estão no backup:'); novos.forEach(function (x) { linhas.push('  - ' + x); }); linhas.push('');
+        }
+        var naTela = conjunto(alvos.map(function (a) { return a.tipo + ':' + a.id; }));
+        var fora = Object.keys(b.pessoas).filter(function (ch) { return !naTela[ch] && b.pessoas[ch].tipo === lista; })
+            .map(function (ch) { return b.pessoas[ch].nome + ' (' + b.pessoas[ch].id + ')'; });
+        if (fora.length) {
+            nos.push(el('div', { classe: 'hoc-rg-bloco' }, [el('h5', { texto: 'No backup, mas não nesta lista (filtro/busca ou cadastro removido) (' + fora.length + '):' }), listaUl(fora)]));
+            linhas.push('No backup, mas não nesta lista:'); fora.forEach(function (x) { linhas.push('  - ' + x); }); linhas.push('');
+        }
+        if (erros.length) {
+            nos.push(el('div', { classe: 'hoc-rg-erro' }, ['Não consegui ler ' + erros.length + ' cadastro(s); ficaram fora da comparação:', listaUl(erros)]));
+            linhas.push('ERROS DE LEITURA:'); erros.forEach(function (x) { linhas.push('  - ' + x); });
+        }
+        var naoProc = alvos.length - r.itens.length;
+        var resumo = mudaram + ' pessoa(s) mudaram e ' + iguais + ' estão iguais ao backup (' + r.itens.length + '/' + alvos.length + ' lidas agora' + (naoProc ? ', ' + naoProc + ' não processadas' : '') + ').';
+        if (r.abortado) resumo += ' Parei sozinho: ' + r.abortado + '.';
+        else if (r.parado) resumo += ' Parado pelo usuário.';
+        nos.splice(1, 0, el('div', { classe: (mudaram || r.abortado || erros.length) ? 'hoc-rg-aviso' : 'hoc-rg-ok', texto: resumo }));
+        linhas.splice(2, 0, resumo);
+        return { nos: nos, texto: linhas.join('\r\n'), mudaram: mudaram, iguais: iguais };
+    }
+
+    // ---------- aba Permissões da pessoa: Backup desta pessoa / Comparar / Restaurar ----------
+
+    function injetarBarraPessoa(form) {
+        if (!form || !idDaPessoa()) return;
+        var barras = form.querySelectorAll('.hoc-pessoa-barra');
+        for (var i = 1; i < barras.length; i++) barras[i].remove();
+        if (barras[0]) return;
+        injetarCSSRegras();
+        var barra = el('div', { classe: 'hoc-pessoa-barra' });
+        barra.appendChild(el('span', { classe: 'hoc-pessoa-rotulo', texto: 'Permissões desta pessoa:' }));
+        [
+            ['backup', 'far fa-save', 'Backup desta pessoa', acaoBackupPessoa, 'Baixa um arquivo JSON com as permissões desta pessoa (o que a aba Permissões mostra). Só leitura.'],
+            ['comparar', 'far fa-exchange-alt', 'Comparar com backup', acaoCompararPessoa, 'Mostra o que esta pessoa ganhou ou perdeu desde um backup das pessoas (arquivo JSON). Só leitura.'],
+            ['restaurar', 'far fa-undo', 'Restaurar esta pessoa', acaoRestaurarPessoa, 'Repõe as permissões desta pessoa a partir de um backup, com prévia e confirmação, pelo "Salvar permissões" do próprio Feegow. A validar no Feegow real.']
+        ].forEach(function (d) {
+            var b = el('button', { type: 'button', classe: 'btn btn-xs btn-default', 'data-hoc-pessoa': d[0], title: d[4] });
+            b.appendChild(el('i', { classe: d[1] }));
+            b.appendChild(document.createTextNode(' ' + d[2]));
+            b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); d[3](); });
+            barra.appendChild(b);
+        });
+        var corpo = form.querySelector('.panel-body');
+        var heading = form.querySelector('.panel-heading');
+        if (corpo) corpo.insertBefore(barra, corpo.firstChild);
+        else if (heading && heading.parentNode) heading.parentNode.insertBefore(barra, heading.nextSibling);
+        else form.insertBefore(barra, form.firstChild);
+    }
+
+    function alvoDaPagina(res) {
+        return { id: idDaPessoa(), tipo: tipoDaTela(), nome: (res && res.nome) || nomeDoCadastroAberto(), estado: '' };
+    }
+
+    function acaoBackupPessoa() {
+        if (ocupadoPessoa) return;
+        var id = idDaPessoa(), tipo = tipoDaTela();
+        if (!id) return;
+        ocupadoPessoa = true;
+        aviso('Lendo as permissões desta pessoa...', '', 8000);
+        lerPessoaAgora(id, tipo, '').then(function (res) {
+            ocupadoPessoa = false;
+            if (!res.ok) { perguntar('Backup desta pessoa', 'Não consegui ler as permissões: ' + res.motivo + '. Nada foi baixado.', ''); return; }
+            var arq = montarArquivoPessoas({ origem: 'backup-pessoa', lista: tipo, filtro: null, autor: lerGuardado(PESSOAS.chaveAutor, '') || nomeUsuarioLogado(), nota: '',
+                esperadas: 1, itens: [{ alvo: alvoDaPagina(res), res: res }] });
+            arq.arquivo = 'feegow-permissoes-pessoa-' + tipo.toLowerCase() + '-' + id + '-' + carimbo() + '.json';
+            baixarArquivo(arq.arquivo, JSON.stringify(arq));
+            try { ultimoBackupPessoas = normalizarBackupPessoas(arq); ultimoBackupPessoas.cab.arquivoCarregado = arq.arquivo; } catch (e) { /* noop */ }
+            aviso('✔ Backup desta pessoa baixado: ' + arq.arquivo + ' (' + res.leitura.marcadas.length + ' de ' + res.leitura.universo.length + ' marcadas).', 'ok', 8000);
+        }, function (e) {
+            ocupadoPessoa = false;
+            aviso('Erro no backup: ' + (e && e.message || e), 'erro', 8000);
+        });
+    }
+
+    function relatorioPessoa(res, antigo, b, nomeP) {
+        var nos = [], linhas = [];
+        var cab = 'Comparação de ' + nomeP + ' com o backup de ' + descreverBackupPessoas(b);
+        linhas.push(cab, NOTA_PESSOAS, '');
+        nos.push(el('p', { texto: cab }));
+        if (!res.ok) {
+            nos.push(el('div', { classe: 'hoc-rg-erro', texto: 'Não consegui ler as permissões agora: ' + res.motivo + '.' }));
+            linhas.push('ERRO: ' + res.motivo);
+        } else if (antigo.semForm) {
+            nos.push(el('div', { classe: 'hoc-rg-aviso', texto: 'No backup esta pessoa estava sem formulário de permissões (' + antigo.motivo + '). Agora tem ' + res.leitura.marcadas.length + ' marcadas.' }));
+            linhas.push('No backup estava sem formulário; agora tem ' + res.leitura.marcadas.length + ' marcadas.');
+        } else {
+            var d = diffPessoa(res.leitura, antigo);
+            if (!d.mudou) {
+                nos.push(el('div', { classe: 'hoc-rg-ok', texto: 'Igual ao backup (' + res.leitura.marcadas.length + ' de ' + res.leitura.universo.length + ' marcadas; regra: ' + (d.regraAgora || 'sem regra') + ').' }));
+                linhas.push('Igual ao backup.');
+            } else {
+                nos.push(el('div', { classe: 'hoc-rg-aviso', texto: 'Mudou desde o backup: perdeu ' + d.perdeu.length + ', ganhou ' + d.ganhou.length + ', ' + d.novas.length + ' permissão(ões) nova(s) do Feegow' + (d.regraMudou ? ', regra marcada mudou' : '') + (d.financeiro.length ? ', financeiro diferente' : '') + '.' }));
+                nos.push(blocoPessoa(nomeP, secoesDiffPessoa(d, res.leitura, antigo), linhas));
+            }
+        }
+        return { nos: nos, texto: linhas.join('\r\n') };
+    }
+
+    function acaoCompararPessoa() {
+        if (ocupadoPessoa) return;
+        var id = idDaPessoa(), tipo = tipoDaTela(), chave = tipo + ':' + id;
+        var j = abrirJanela('Comparar as permissões desta pessoa com um backup');
+        j.corpo.appendChild(el('p', { texto: 'Lê de novo a aba Permissões desta pessoa (só leitura) e mostra o que ela ganhou ou perdeu desde o backup, se a regra marcada mudou e as permissões novas do Feegow. Não altera nada.' }));
+        var pegar = seletorBackupPessoas(j);
+        j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
+        j.botao('Comparar', 'btn-primary', function () {
+            var b = pegar();
+            if (!b) { aviso('Carregue primeiro o arquivo do backup das pessoas.', 'erro', 6000); return; }
+            var antigo = b.pessoas[chave];
+            if (!antigo) { aviso('Esta pessoa (' + chave + ') não está neste backup.', 'erro', 7000); return; }
+            ocupadoPessoa = true; j.travada = true;
+            j.corpo.innerHTML = ''; j.limparRodape();
+            j.corpo.appendChild(el('p', { texto: 'Lendo as permissões agora...' }));
+            lerPessoaAgora(id, tipo, '').then(function (res) {
+                ocupadoPessoa = false; j.travada = false;
+                j.corpo.innerHTML = '';
+                var nomeP = (res.ok && res.nome) || antigo.nome || nomeDoCadastroAberto();
+                var rel = relatorioPessoa(res, antigo, b, nomeP);
+                rel.nos.forEach(function (n) { j.corpo.appendChild(n); });
+                window.__hocUltimoRelatorioCompararPessoa = rel.texto;
+                j.botao('Baixar relatório (.txt)', 'btn-default', function () {
+                    baixarArquivo('feegow-permissoes-pessoa-' + tipo.toLowerCase() + '-' + id + '-comparacao-' + carimbo() + '.txt', rel.texto, 'text/plain;charset=utf-8');
+                });
+                j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+            });
+        });
+    }
+
+    // ---------- restaurar UMA pessoa ----------
+
+    function finIgual(a, b) {
+        a = a || {}; b = b || {};
+        return iguaisComoConjunto(a.lr || [], b.lr || []) && iguaisComoConjunto(a.lc || [], b.lc || []) && !!a.oc === !!b.oc;
+    }
+    function mesmoEstadoPessoa(a, b) {
+        return iguaisComoConjunto(a.marcadas, b.marcadas) && iguaisComoConjunto(a.universo, b.universo) && finIgual(a.fin, b.fin);
+    }
+
+    // Alvo: mapa valor -> marcada? para TODO o universo atual (o que não muda fica como está), mais o financeiro (opcional).
+    // opcoes = {igual: desmarcar o que ganhou desde o backup, fin: restaurar os limites financeiros}
+    function calcularAlvoPessoa(atual, antigo, opcoes) {
+        var d = diffPessoa(atual, antigo);
+        var des = conjunto(atual.desabilitadas || []);
+        var final = conjunto(atual.marcadas.concat(d.perdeu));
+        var desmarcar = opcoes.igual ? d.ganhou.filter(function (v) { return !des[v]; }) : [];
+        desmarcar.forEach(function (v) { delete final[v]; });
+        var mapa = {};
+        atual.universo.forEach(function (v) { if (!des[v]) mapa[v] = !!final[v]; });
+        var fin = null;
+        if (opcoes.fin) {
+            var fa = atual.fin || {}, fb = antigo.fin || {};
+            fin = {};
+            if (fa.hasOwnProperty('lr')) fin.lr = (fb.lr || []).slice();
+            if (fa.hasOwnProperty('lc')) fin.lc = (fb.lc || []).slice();
+            if (fa.hasOwnProperty('oc')) fin.oc = !!fb.oc;
+        }
+        return { mapa: mapa, fin: fin, diff: d, repor: d.perdeu.filter(function (v) { return !des[v]; }), desmarcar: desmarcar };
+    }
+
+    // Marca/desmarca as caixinhas do formulário da página conforme o alvo. Devolve quantos campos mudaram.
+    function aplicarAlvoNoForm(form, alvo) {
+        var mudou = 0;
+        Array.prototype.forEach.call(form.querySelectorAll('input[type="checkbox"][name]'), function (cb) {
+            if (campoNosso(cb) || cb.disabled) return;
+            if (cb.name === 'OcultarLanctoParticular') {
+                if (alvo.fin && alvo.fin.hasOwnProperty('oc') && cb.checked !== alvo.fin.oc) { cb.checked = alvo.fin.oc; mudou++; }
+                return;
+            }
+            var v = chavePermissao(cb);
+            if (!alvo.mapa.hasOwnProperty(v)) return;
+            if (cb.checked !== alvo.mapa[v]) { cb.checked = alvo.mapa[v]; mudou++; }
+        });
+        if (alvo.fin) {
+            [['lr', 'limitarecpag'], ['lc', 'limitarcontaspagar']].forEach(function (p) {
+                if (!alvo.fin.hasOwnProperty(p[0])) return;
+                var s = form.querySelector('select[name="' + p[1] + '"]');
+                if (!s) return;
+                var q = conjunto(alvo.fin[p[0]]);
+                Array.prototype.forEach.call(s.options, function (o) { var x = !!q[o.value]; if (o.selected !== x) { o.selected = x; mudou++; } });
+            });
+        }
+        return mudou;
+    }
+
+    // O mesmo caminho do clique manual: o "Salvar permissões" original (o submit do #frmPermissoes, POST normal da página).
+    function submeterNativo(form) {
+        var b = botaoSalvarPermissoes(form);
+        if (b) { b.click(); return 'botao'; }
+        if (typeof form.requestSubmit === 'function') { form.requestSubmit(); return 'requestSubmit'; }
+        aplicarExtrasNoForm(form);   // submit() não dispara o evento submit: põe as ocultas (+ MEMED) aqui
+        HTMLFormElement.prototype.submit.call(form);
+        return 'submit';
+    }
+
+    function gravarPendente(p) { try { window.sessionStorage.setItem(PESSOAS.chavePendente, JSON.stringify(p)); return true; } catch (e) { return false; } }
+    function lerPendente() { try { var s = window.sessionStorage.getItem(PESSOAS.chavePendente); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+    function apagarPendente() { try { window.sessionStorage.removeItem(PESSOAS.chavePendente); } catch (e) { /* noop */ } }
+
+    function conferirPessoa(relida, pend) {
+        if (!relida.ok) return ['releitura falhou: ' + relida.motivo];
+        var L = relida.leitura, marc = conjunto(L.marcadas), pres = conjunto(L.universo), div = [];
+        Object.keys(pend.mapa).forEach(function (v) {
+            var r = (pend.rotulos && pend.rotulos[v]) || L.rotulos[v] || v;
+            if (!pres[v]) { div.push('sumiu do formulário: ' + r); return; }
+            if (pend.mapa[v] && !marc[v]) div.push('não ficou marcada: ' + r);
+            if (!pend.mapa[v] && marc[v]) div.push('ficou marcada sem pedir: ' + r);
+        });
+        if (pend.fin) {
+            var f = L.fin || {};
+            if (pend.fin.hasOwnProperty('lr') && !iguaisComoConjunto(f.lr || [], pend.fin.lr)) div.push('limitarecpag diferente do esperado');
+            if (pend.fin.hasOwnProperty('lc') && !iguaisComoConjunto(f.lc || [], pend.fin.lc)) div.push('limitarcontaspagar diferente do esperado');
+            if (pend.fin.hasOwnProperty('oc') && !!f.oc !== !!pend.fin.oc) div.push('"Ocultar lançamento de particular" diferente do esperado');
+        }
+        return div;
+    }
+
+    function verificarRestauro(pend) {
+        return lerPessoaAgora(pend.id, pend.tipo, '').then(function (relida) {
+            var div = conferirPessoa(relida, pend);
+            return { ok: !div.length, divergencias: div, relida: relida, pend: pend };
+        });
+    }
+
+    function mostrarResultadoRestauro(j, res) {
+        var pend = res.pend;
+        j.travada = false;
+        j.corpo.innerHTML = '';
+        j.limparRodape();
+        if (res.ok) {
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-ok', texto: '✔ Permissões restauradas e conferidas: ' + pend.repor + ' reposta(s)' + (pend.desmarcar ? ', ' + pend.desmarcar + ' desmarcada(s)' : '') + (pend.fin ? ', limites financeiros do backup' : '') + '.' }));
+        } else {
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-erro', texto: '✖ A releitura NÃO bate com o esperado. Confira as permissões desta pessoa no Feegow.' }));
+            j.corpo.appendChild(listaUl(res.divergencias, 'hoc-rg-perdeu'));
+        }
+        if (pend.pre) j.corpo.appendChild(el('p', { texto: 'O estado anterior desta pessoa está no arquivo ' + pend.pre + '.' }));
+        j.corpo.appendChild(el('p', { estilo: 'font-size:12px;color:#666', texto: (pend.extras && pend.extras.ligado
+            ? '+ ' + rotuloExtras(pend.extras.ids) + ' estava ativo: as permissões ocultas (' + pend.extras.ids.join(', ') + ') foram no Salvar, mas a tela não as mostra; confira no Histórico de Ações. '
+            : '') + 'A pessoa precisa sair e entrar no Feegow para o menu mudar.' }));
+        j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+    }
+
+    // Depois do Salvar com navegação (POST normal), a página recarrega: a conferência roda aqui, uma vez só.
+    function verificarRestauroPendente() {
+        var pend = lerPendente();
+        if (!pend) return null;
+        if (!pend.quando || Date.now() - pend.quando > PESSOAS.validadePendenteMs) { apagarPendente(); return null; }
+        if (String(pend.id) !== idDaPessoa() || pend.tipo !== tipoDaTela()) return null;
+        apagarPendente();
+        var j = abrirJanela('Restaurar esta pessoa: conferindo depois do Salvar');
+        j.travada = true;
+        j.corpo.appendChild(el('p', { texto: 'O Feegow recarregou a página depois do "Salvar permissões". Relendo as permissões para conferir...' }));
+        return verificarRestauro(pend).then(function (res) { mostrarResultadoRestauro(j, res); return res; });
+    }
+
+    function notaExtrasPessoa() {
+        var c = infoExtras();
+        var ids = c.ids.length ? c.ids : ['memedV', 'relatoriosprescricoesmemedV'];
+        return c.ligado
+            ? el('p', { classe: 'hoc-rg-novas', estilo: 'font-size:12px', texto: '+ ' + rotuloExtras(ids) + ' ativo: o Salvar também leva as permissões ocultas ' + ids.join(', ') + ' (não aparecem na tela nem na conferência).' })
+            : el('p', { estilo: 'font-size:12px;color:#8a4b00', texto: '+ ' + rotuloExtras(ids) + ' desligado: se esta pessoa tiver permissões ocultas (ex.: ' + ids.join(', ') + '), o Salvar as remove, como o Salvar do próprio Feegow. Para mantê-las, ligue o selo "+ ' + rotuloExtras(ids) + '" ao lado do "Salvar permissões" antes de restaurar.' });
+    }
+
+    function acaoRestaurarPessoa() {
+        if (ocupadoPessoa) return;
+        var id = idDaPessoa(), tipo = tipoDaTela(), chave = tipo + ':' + id;
+        var j = abrirJanela('Restaurar as permissões desta pessoa');
+        j.corpo.appendChild(el('p', { texto: 'Repõe as permissões DESTA pessoa a partir de um backup das pessoas. Primeiro aparece a prévia; nada é gravado sem a sua confirmação. Não troca a regra marcada nem mexe em outros cadastros.' }));
+        j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: AVISO_VALIDAR_PESSOA }));
+        var pegar = seletorBackupPessoas(j);
+        j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
+        j.botao('Ver prévia', 'btn-primary', function () {
+            var b = pegar();
+            if (!b) { aviso('Carregue primeiro o arquivo do backup das pessoas.', 'erro', 6000); return; }
+            var antigo = b.pessoas[chave];
+            if (!antigo) { aviso('Esta pessoa (' + chave + ') não está neste backup.', 'erro', 7000); return; }
+            if (antigo.semForm) { aviso('No backup esta pessoa estava sem formulário de permissões; não há o que restaurar.', 'erro', 7000); return; }
+            previaRestaurarPessoa(j, antigo, b);
+        });
+    }
+
+    function previaRestaurarPessoa(j, antigo, b) {
+        var id = idDaPessoa(), tipo = tipoDaTela();
+        ocupadoPessoa = true; j.travada = true;
+        j.corpo.innerHTML = ''; j.limparRodape();
+        j.corpo.appendChild(el('p', { texto: 'Lendo as permissões agora...' }));
+        lerPessoaAgora(id, tipo, '').then(function (atual) {
+            ocupadoPessoa = false; j.travada = false;
+            j.corpo.innerHTML = '';
+            function falha(txt) {
+                j.corpo.appendChild(el('div', { classe: 'hoc-rg-erro', texto: txt }));
+                j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+            }
+            if (!atual.ok) return falha('Não consegui ler as permissões agora: ' + atual.motivo + '. Nada foi alterado.');
+            var form = document.getElementById('frmPermissoes');
+            if (!form) return falha('A aba Permissões não está aberta nesta página. Nada foi alterado.');
+            if (!mesmoEstadoPessoa(lerFormPessoa(form, document), atual.leitura)) {
+                return falha('A tela tem mudanças que não foram salvas (ou está desatualizada em relação ao Feegow). Recarregue a página (F5) e tente de novo. Nada foi alterado.');
+            }
+            var L = atual.leitura;
+            var nomeP = atual.nome || antigo.nome || nomeDoCadastroAberto();
+            j.titulo.textContent = 'Restaurar as permissões de ' + nomeP;
+            var d = diffPessoa(L, antigo);
+            j.corpo.appendChild(el('p', { texto: 'Backup: ' + descreverBackupPessoas(b) }));
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: AVISO_VALIDAR_PESSOA }));
+            var bloco = el('div', { classe: 'hoc-rg-bloco' });
+            secoesDiffPessoa(d, L, antigo, {
+                perdeu: 'Vai VOLTAR (marcada no backup, desmarcada agora)',
+                ganhou: 'Ganhou desde o backup (mantida, a não ser que escolha "Deixar igual ao backup")',
+                novas: 'Permissões novas do Feegow (não existem no backup; não são tocadas)',
+                sumiram: 'Não existem mais no formulário (ignoradas)',
+                fin: 'Limites financeiros diferentes (só mudam com a opção abaixo)',
+                regra: 'Regra marcada (✓) mudou (o Restaurar NÃO troca a regra; se quiser, aplique a regra do backup antes, na tabela de regras)'
+            }).concat(d.perdeu.length ? [] : [{ titulo: 'Vai VOLTAR', classe: 'hoc-rg-perdeu', itens: [] }]).forEach(function (s) {
+                bloco.appendChild(el('div', { classe: s.classe, texto: s.titulo + ' (' + s.itens.length + ')' + (s.itens.length ? ':' : '') }));
+                if (s.itens.length) bloco.appendChild(listaUl(s.itens, s.classe));
+            });
+            j.corpo.appendChild(bloco);
+            var rRepor = el('input', { type: 'radio', name: 'hoc-pessoa-modo', value: 'repor' });
+            var rIgual = el('input', { type: 'radio', name: 'hoc-pessoa-modo', value: 'igual' });
+            rRepor.checked = true;
+            j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao' }, [rRepor, ' Só repor o que falta (padrão): volta o que estava marcado no backup e foi desmarcado; o resto não é tocado.']));
+            j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao' }, [rIgual, ' Deixar igual ao backup: também DESMARCA as ' + d.ganhou.length + ' permissões que a pessoa ganhou. ',
+                el('span', { classe: 'hoc-rg-perdeu', texto: 'Cuidado: desfaz mudanças feitas de propósito depois do backup.' })]));
+            var opFin = el('input', { type: 'checkbox' });
+            if (d.financeiro.length) j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao' }, [opFin, ' Restaurar também os limites financeiros (' + descreverFinPessoa(d, L, antigo).join(' · ') + ')']));
+            j.corpo.appendChild(notaExtrasPessoa());
+            j.corpo.appendChild(el('p', { estilo: 'font-size:12px;color:#666', texto: 'Ao gravar: relê de novo (se algo mudou, não grava), baixa um backup pré-restauração desta pessoa, marca/desmarca as caixinhas desta tela e clica no "Salvar permissões" original do Feegow (o mesmo caminho do clique manual). Depois relê pelo servidor e confere.' }));
+            var conf = el('input', { type: 'checkbox', 'data-hoc-confirma-pessoa': '1' });
+            j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao', estilo: 'font-weight:600' }, [conf, ' Entendi: vai gravar nas permissões de ' + nomeP + '.']));
+            j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
+            var bGravar = j.botao('Gravar nesta pessoa', 'btn-warning', function () {
+                var opcoes = { igual: rIgual.checked, fin: opFin.checked };
+                var alvo = calcularAlvoPessoa(L, antigo, opcoes);
+                if (!alvo.repor.length && !alvo.desmarcar.length && !(opcoes.fin && d.financeiro.length)) { aviso('Nada a restaurar com essas opções.', '', 5000); return; }
+                if (!conf.checked) { aviso('Marque a confirmação "Entendi" para gravar.', 'erro', 5000); return; }
+                executarRestauroPessoa(j, antigo, atual, opcoes);
+            });
+            if (!d.perdeu.length && !d.ganhou.length && !d.financeiro.length) {
+                j.corpo.appendChild(el('div', { classe: 'hoc-rg-ok', texto: 'As permissões desta pessoa já estão iguais ao backup. Nada a restaurar.' }));
+                bGravar.disabled = true;
+            } else if (!d.perdeu.length) {
+                j.corpo.appendChild(el('div', { classe: 'hoc-rg-ok', texto: 'Não falta nenhuma permissão do backup nesta pessoa (só há o que ela ganhou ou diferenças financeiras).' }));
+            }
+        }, function (e) {
+            ocupadoPessoa = false; j.travada = false;
+            j.corpo.innerHTML = '';
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-erro', texto: '✖ ' + (e && e.message || e) }));
+            j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+        });
+    }
+
+    function executarRestauroPessoa(j, antigo, previa, opcoes) {
+        var id = idDaPessoa(), tipo = tipoDaTela();
+        ocupadoPessoa = true; j.travada = true;
+        j.corpo.innerHTML = ''; j.limparRodape();
+        var passo = el('p', { texto: 'Relendo as permissões antes de gravar...' });
+        j.corpo.appendChild(passo);
+        var pendGravado = false;
+        lerPessoaAgora(id, tipo, '').then(function (agora) {
+            if (!agora.ok) throw new Error('não consegui reler as permissões: ' + agora.motivo + '. Nada foi gravado.');
+            if (!mesmoEstadoPessoa(agora.leitura, previa.leitura)) throw new Error('as permissões mudaram enquanto a prévia estava aberta. Nada foi gravado; abra a prévia de novo.');
+            var form = document.getElementById('frmPermissoes');
+            if (!form) throw new Error('a aba Permissões não está aberta nesta página. Nada foi gravado.');
+            if (!mesmoEstadoPessoa(lerFormPessoa(form, document), agora.leitura)) throw new Error('a tela tem mudanças não salvas (ou está desatualizada). Recarregue a página e tente de novo. Nada foi gravado.');
+            passo.textContent = 'Baixando o backup pré-restauração desta pessoa...';
+            var pre = montarArquivoPessoas({ origem: 'pre-restauracao', lista: tipo, filtro: null, autor: lerGuardado(PESSOAS.chaveAutor, '') || '', nota: 'automático antes de restaurar esta pessoa',
+                esperadas: 1, itens: [{ alvo: alvoDaPagina(agora), res: agora }] });
+            pre.arquivo = 'feegow-permissoes-pessoa-' + tipo.toLowerCase() + '-' + id + '-pre-restauracao-' + carimbo() + '.json';
+            baixarArquivo(pre.arquivo, JSON.stringify(pre));
+            var alvo = calcularAlvoPessoa(agora.leitura, antigo, opcoes);
+            var rotulos = {};
+            alvo.repor.concat(alvo.desmarcar).forEach(function (v) { rotulos[v] = rot(antigo, v, agora.leitura); });
+            var pend = { id: id, tipo: tipo, quando: Date.now(), mapa: alvo.mapa, fin: alvo.fin, rotulos: rotulos,
+                repor: alvo.repor.length, desmarcar: alvo.desmarcar.length, pre: pre.arquivo, extras: infoExtras() };
+            var mudou = aplicarAlvoNoForm(form, alvo);
+            gravarPendente(pend);
+            pendGravado = true;
+            passo.textContent = 'Gravando pelo "Salvar permissões" do Feegow (' + mudou + ' campo(s) alterado(s) na tela)...';
+            var saiu = false;
+            function aoSair() { saiu = true; }
+            window.addEventListener('pagehide', aoSair);
+            window.addEventListener('beforeunload', aoSair);
+            var como = submeterNativo(form);
+            return new Promise(function (r) { setTimeout(r, PESSOAS.esperaNavegacaoMs); }).then(function () {
+                window.removeEventListener('pagehide', aoSair);
+                window.removeEventListener('beforeunload', aoSair);
+                if (saiu) return null;   // a página está navegando (POST normal): a conferência roda quando ela recarregar
+                var ainda = lerPendente();
+                if (!ainda || ainda.quando !== pend.quando) return null;
+                apagarPendente();
+                passo.textContent = 'O Feegow não recarregou a página; relendo pelo servidor para conferir...';
+                return verificarRestauro(pend).then(function (res) { res.como = como; return res; });
+            });
+        }).then(function (res) {
+            ocupadoPessoa = false;
+            if (!res) { passo.textContent = 'Salvo; aguardando a página recarregar para conferir...'; return; }
+            mostrarResultadoRestauro(j, res);
+        }).catch(function (e) {
+            ocupadoPessoa = false;
+            if (!pendGravado) apagarPendente();
+            j.travada = false;
+            j.corpo.innerHTML = '';
+            j.corpo.appendChild(el('div', { classe: 'hoc-rg-erro', texto: '✖ ' + (e && e.message || e) }));
+            j.limparRodape();
+            j.botao('Fechar', 'btn-primary', function () { j.fechar(); });
+        });
+    }
+
+    // Exposto só para a prévia/testes locais.
+    window.__hocPermPessoas = {
+        config: PESSOAS, lerFormPessoa: lerFormPessoa, lerPessoaAgora: lerPessoaAgora, pessoasDaTela: pessoasDaTela,
+        montarArquivo: montarArquivoPessoas, normalizar: normalizarBackupPessoas, diff: diffPessoa, calcularAlvo: calcularAlvoPessoa,
+        aplicarAlvoNoForm: aplicarAlvoNoForm, conferir: conferirPessoa, verificarRestauroPendente: verificarRestauroPendente,
+        chavePendente: PESSOAS.chavePendente, atualizarBotoes: atualizarBotoesPessoas
+    };
 
     // =====================================================================
     // AÇÃO PELO LINK: &hocAcao=reaplicar (botão ♻️ das listas)
@@ -1112,7 +2119,8 @@
 
     function nomeFuncionario(heading) {
         var copia = heading.cloneNode(true);
-        var lixo = copia.querySelectorAll('button, .btn, script, style');
+        // 1.12.0: também tira os selos/grupos do módulo ("Regra atual", "+ MEMED"), que entravam no nome.
+        var lixo = copia.querySelectorAll('button, .btn, script, style, .hoc-regras-grupo, [data-hoc-extras], .hoc-pessoa-barra');
         for (var i = 0; i < lixo.length; i++) lixo[i].remove();
         var txt = limpar(copia.textContent);
         var m = /Permiss(?:õ|o)es\s+de\s+(.+)$/i.exec(txt);
@@ -1295,6 +2303,7 @@
         atualizarEstado(btn);
         injetarGrupo(heading, btn);
         injetarSeloExtras(form, heading);
+        injetarBarraPessoa(form);
 
         if (recemInjetado && aguardandoRecarga) {
             // O Feegow recarregou o #divPermissoes depois do Aplicar.
@@ -1736,7 +2745,10 @@
             '.hoc-rg-erro{background:#ffebee;border:1px solid #e57373;border-radius:4px;padding:8px 10px;margin:8px 0;color:#b71c1c;font-weight:600;}',
             '.hoc-rg-campo{display:block;margin:6px 0;}',
             '.hoc-rg-campo input[type=text]{width:100%;padding:4px 6px;border:1px solid #ccc;border-radius:3px;}',
-            '.hoc-rg-opcao{display:block;margin:6px 0;font-weight:normal;}'
+            '.hoc-rg-opcao{display:block;margin:6px 0;font-weight:normal;}',
+            '.hoc-pessoa-barra{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:5px 8px;border:1px dashed #c9d6e3;border-radius:4px;background:#f7fafd;font-size:12px;line-height:normal;}',
+            '.hoc-pessoa-barra .hoc-pessoa-rotulo{color:#555;font-weight:600;margin-right:2px;}',
+            '.hoc-pessoa-barra .btn{white-space:nowrap;}'
         ].join('\n');
         (document.head || document.documentElement).appendChild(st);
     }
@@ -2633,4 +3645,6 @@
     varrer();
     varrerModalRegra();
     new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true });
+    // 1.12.0: depois do "Restaurar esta pessoa" com navegação (POST normal), confere ao recarregar.
+    try { verificarRestauroPendente(); } catch (e) { console.warn(PREFIXO + ' Conferência pendente do restaurar falhou:', e); }
 })();
