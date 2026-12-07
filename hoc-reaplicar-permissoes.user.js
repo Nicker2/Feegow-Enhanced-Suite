@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         HOC Reaplicar Permissões (Feegow)
 // @namespace    https://github.com/Nicker2
-// @version      1.8.0
-// @description  No cadastro de funcionário e de profissional do Feegow (aba Permissões): botão "Reaplicar regra atual" (reaplica a regra predefinida que a pessoa já tem, clicando no próprio "Aplicar" da regra) e, à esquerda dele, ferramentas para os MODELOS de permissão (regras predefinidas): Backup das regras (arquivo JSON datado no seu PC, só leitura), Comparar com backup, Restaurar uma regra (prévia, padrão só repor o que falta, releitura e conferência) e Restaurar todas (travado até haver backup revisado e 10 restaurações individuais conferidas). Nas listas de funcionários e profissionais, mostra ao lado de cada cadastro ATIVO os botões "🔐 Permissões" (abre a aba Permissões em nova aba) e "♻️ Reaplicar" (abre e reaplica a regra marcada, uma vez só) e o botão "♻️ Reaplicar em todos (N)" à direita do filtro de status (reaplica a regra marcada em todos os cadastros ativos da tela (funcionários ou profissionais), um por vez, com confirmação, progresso, Parar e relatório). Nas duas listas, mostra TODOS os cadastros de uma vez, sem páginas ("Mostrando todos: N cadastros"; funciona com filtro, busca e letra). Também abre a aba pelo link (&Aba=Permissoes, desligado por padrão) e copia o link das permissões. Não mexe nas permissões do funcionário. Regras de desconto ficam de fora. Já vem com o Core da Feegow Enhanced Suite; com o Core instalado, este avulso não é necessário.
+// @version      1.10.0
+// @description  No cadastro de funcionário e de profissional do Feegow (aba Permissões): botão "Reaplicar regra atual" (reaplica a regra predefinida que a pessoa já tem, clicando no próprio "Aplicar" da regra) e, à esquerda dele, ferramentas para os MODELOS de permissão (regras predefinidas): Backup das regras (arquivo JSON datado no seu PC, só leitura), Comparar com backup, Restaurar uma regra (prévia, padrão só repor o que falta, releitura e conferência) e Restaurar todas (travado até haver backup revisado e 10 restaurações individuais conferidas). Nas listas de funcionários e profissionais, mostra ao lado de cada cadastro ATIVO os botões "🔐 Permissões" (abre a aba Permissões em nova aba) e "♻️ Reaplicar" (abre e reaplica a regra marcada, uma vez só) e o botão "♻️ Reaplicar em todos (N)" à direita do filtro de status (reaplica a regra marcada em todos os cadastros ativos da tela (funcionários ou profissionais), um por vez, com confirmação, progresso, Parar e relatório). Nas duas listas, mostra TODOS os cadastros de uma vez, sem páginas ("Mostrando todos: N cadastros"; funciona com filtro, busca e letra). Também abre a aba pelo link (&Aba=Permissoes, desligado por padrão) e copia o link das permissões. Selo "Regra atual" no cabeçalho da aba. Opção "+ MEMED" (desligada por padrão; selo ao lado do "Salvar permissões"): acrescenta permissões ocultas que o Feegow não mostra na tela (padrão memedV e relatoriosprescricoesmemedV) ao "Salvar permissões" original, ao Salvar do Editar da regra e ao Restaurar. Os botões de regras não mexem nas permissões do funcionário. Regras de desconto ficam de fora. Já vem com o Core da Feegow Enhanced Suite; com o Core instalado, este avulso não é necessário.
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*
 // @match        https://feegow.com/*
@@ -18,7 +18,7 @@
 (function () {
     'use strict';
 
-    var VERSAO = '1.8.0';
+    var VERSAO = '1.10.0';
     var PREFIXO = '[HOC Reaplicar Permissões]';
 
     // Telas tratadas: cadastro de funcionário e de profissional (os dois têm regras predefinidas de permissões;
@@ -1294,6 +1294,7 @@
         }
         atualizarEstado(btn);
         injetarGrupo(heading, btn);
+        injetarSeloExtras(form, heading);
 
         if (recemInjetado && aguardandoRecarga) {
             // O Feegow recarregou o #divPermissoes depois do Aplicar.
@@ -1520,6 +1521,9 @@
             if (e.name === 'Regra' && typeof alvo.nome === 'string') { p.append(e.name, alvo.nome); return; }
             p.append(e.name, e.value);
         });
+        // 1.10.0: permissões ocultas extras (+ MEMED), no fim, como os campos ocultos que o módulo põe no formulário do modal.
+        // Não entram em alvo.permissoes: a releitura não as mostra (não são checkbox), então a conferência continua valendo.
+        extrasParaForm(f).forEach(function (v) { p.append('Permissoes', v); });
         return p;
     }
 
@@ -1586,6 +1590,8 @@
             contagem: lidas.length + '/' + esperadas,
             status: completo ? 'COMPLETO' : 'INCOMPLETO',
             aviso: AVISO_DESCONTO,
+            // 1.10.0: só registra a opção deste navegador; as permissões ocultas NÃO são lidas do Feegow (a tela não as mostra).
+            extrasOcultos: { ligado: configExtras().ligado, ids: configExtras().ids, nota: AVISO_EXTRAS_BACKUP },
             erros: erros,
             regras: regras
         };
@@ -1700,6 +1706,14 @@
             '.hoc-regras-grupo .btn{margin-left:4px;white-space:nowrap;}',
             '.hoc-regras-grupo .hoc-travado{opacity:.55;}',
             '.hoc-regras-grupo .hoc-todas{color:#8a4b00;border-color:#e0b878;background:#fff8ec;}',
+            '.hoc-regras-grupo .hoc-regra-atual{margin-top:10px;margin-right:2px;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:1px solid #b9dfc0;border-radius:3px;background:#eefaf0;color:#2d6a3a;font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;cursor:default;}',
+            '.hoc-regras-grupo .hoc-regra-atual b{font-weight:600;overflow:hidden;text-overflow:ellipsis;}',
+            '.hoc-regras-grupo .hoc-regra-atual.hoc-sem{border-color:#ddd;background:#f6f6f6;color:#888;}',
+            '.hoc-extras-selo{margin:0 6px;vertical-align:middle;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 8px;border:1px solid #b8cbe8;border-radius:3px;background:#eef4fc;color:#1f4f8a;font-size:12px;cursor:pointer;}',
+            '.hoc-extras-selo.hoc-sem{border-color:#ddd;background:#f6f6f6;color:#999;}',
+            '.hoc-extras-selo:hover{filter:brightness(.97);}',
+            '.hoc-extras-mini{display:inline-block;margin:0 8px;padding:2px 7px;border:1px solid #b8cbe8;border-radius:3px;background:#eef4fc;color:#1f4f8a;font-size:11px;vertical-align:middle;cursor:default;}',
+            '.hoc-extras-mini.hoc-sem{border-color:#ddd;background:#f6f6f6;color:#999;}',
             '.hoc-rg-fundo{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:2147483000;display:flex;align-items:center;justify-content:center;}',
             '.hoc-rg-caixa{background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.3);width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;font-size:13px;color:#333;}',
             '.hoc-rg-topo{padding:14px 18px 8px;border-bottom:1px solid #eee;}',
@@ -2071,6 +2085,7 @@
                 j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao' }, [opNome, ' Restaurar também o nome: "' + atual.nome + '" → "' + antigo.nome + '"']));
             }
             var nadaPadrao = !d.perdeu.length;
+            j.corpo.appendChild(notaExtrasAoGravar());
             j.corpo.appendChild(el('p', { estilo: 'font-size:12px;color:#666', texto: 'Padrão: só repor o que falta (o que estava marcado no backup e sumiu volta; o resto não é tocado). Antes de gravar, o estado atual da regra é baixado num arquivo (backup pré-restauração). Depois de gravar, a regra é relida e conferida.' }));
             j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
             var bGravar = j.botao('Gravar na regra', 'btn-primary', function () {
@@ -2235,6 +2250,7 @@
                     return;
                 }
                 j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: plano.length + ' regra(s) vão receber de volta ' + totalPerm + ' permissão(ões) no total.' }));
+                j.corpo.appendChild(notaExtrasAoGravar());
                 plano.forEach(function (p) {
                     j.corpo.appendChild(el('div', { classe: 'hoc-rg-bloco' }, [el('h5', { texto: p.atual.nome + ' (' + p.atual.id + '): ' + p.perdeu.length + ' a repor' }),
                         listaUl(p.perdeu.map(function (v) { return rot(p.antigo, v, p.atual); }), 'hoc-rg-perdeu', 30)]));
@@ -2351,6 +2367,8 @@
         if (!g) {
             injetarCSSRegras();
             g = el('span', { classe: CLASSE_GRUPO });
+            // 1.9.0: selo com a regra (conjunto de permissões) aplicada agora, à esquerda do "Backup das regras".
+            g.appendChild(el('span', { classe: 'hoc-regra-atual', 'data-hoc-regra-atual': '1' }));
             DEF_BOTOES.forEach(function (d) {
                 var b = el('button', { type: 'button', classe: 'btn btn-sm btn-default mt10' + (d.chave === 'todas' ? ' hoc-todas' : ''), 'data-hoc-regras': d.chave, title: d.dica });
                 b.appendChild(el('i', { classe: d.icone }));
@@ -2363,12 +2381,241 @@
             else heading.appendChild(g);
         }
         atualizarBotoesRegras();
+        atualizarSeloRegra(g);
+    }
+
+    // Mostra a regra marcada (✓ verde) do cadastro aberto. Só leitura: não clica nem grava nada.
+    function atualizarSeloRegra(g) {
+        var selo = g && g.querySelector('[data-hoc-regra-atual]');
+        if (!selo) return;
+        var r = null;
+        try { r = regraAtual(); } catch (e) { r = null; }
+        var nome = r ? r.nome : '';
+        var chave = r ? 'r:' + nome : 'sem';
+        if (selo.getAttribute('data-hoc-chave') === chave) return;   // sem mudança: não mexe no DOM (evita laço com o observer)
+        selo.setAttribute('data-hoc-chave', chave);
+        selo.textContent = '';
+        selo.appendChild(el('i', { classe: r ? 'far fa-user-shield' : 'far fa-user-slash' }));
+        if (r) {
+            selo.appendChild(document.createTextNode('Regra atual: '));
+            selo.appendChild(el('b', { texto: nome }));
+            selo.title = 'Conjunto de permissões aplicado agora neste cadastro: ' + nome + ' (linha com ✓ verde na tabela de regras).';
+        } else {
+            selo.appendChild(document.createTextNode('Sem regra aplicada'));
+            selo.title = 'Nenhuma regra predefinida está marcada (✓ verde) neste cadastro.';
+        }
+        selo.classList.toggle('hoc-sem', !r);
+    }
+
+    // =====================================================================
+    // 1.10.0: PERMISSÕES OCULTAS EXTRAS (+ MEMED)
+    // =====================================================================
+    // O Feegow tem permissões que não aparecem como checkbox, mas que o servidor aceita
+    // (provado no Histórico de Ações: "+ Memed ( Visualizar )" e "+ Prescrições Memed ( Visualizar )").
+    // Como o Salvar do Feegow só manda os checkboxes da tela, salvar sem elas as APAGA.
+    // Com a opção ligada (por navegador, desligada por padrão), o módulo acrescenta
+    // <input type="hidden" name="Permissoes" value="|id|"> nos dois salvamentos que o Feegow já tem:
+    //  - aba Permissões do cadastro (#frmPermissoes): no submit do "Salvar permissões" original (POST normal da página);
+    //  - modal "Editar" da regra predefinida (#FormEditaPermissoes, salvo por $.post(saveEditaPermissoes.asp, serialize())):
+    //    os campos ficam no formulário enquanto o modal está aberto (o serialize do jQuery inclui campos ocultos).
+    // E também no Restaurar uma/todas (montarCorpo). Nada é gravado só por ligar a opção.
+
+    var CH_EXTRAS = 'hoc_perm_extras_ocultas';
+    var EXTRAS_PADRAO = ['memedV', 'relatoriosprescricoesmemedV'];
+    var ATR_EXTRA = 'data-hoc-extra-oculta';
+    var FORMS_EXTRAS = ['frmPermissoes', 'FormEditaPermissoes'];
+    var AVISO_EXTRAS_BACKUP = 'Permissões ocultas (ex.: MEMED) não aparecem na tela do Feegow; por isso não são lidas no backup nem comparadas. Com a opção ligada, elas são acrescentadas a cada gravação de regra.';
+
+    // Aceita lista ou texto ("memedV, |relatoriosprescricoesmemedV|; outroV"). Tira as barras, repetidos e lixo.
+    function normalizarIdsExtras(lista) {
+        var txt = Array.isArray(lista) ? lista.join(',') : String(lista == null ? '' : lista);
+        var vistos = {}, ok = [];
+        txt.split(/[\s,;]+/).forEach(function (p) {
+            p = p.replace(/\|/g, '').trim();
+            if (!/^[A-Za-z0-9_]{2,80}$/.test(p) || vistos[p]) return;
+            vistos[p] = true;
+            ok.push(p);
+        });
+        return ok;
+    }
+
+    function configExtras() {
+        var c = lerGuardado(CH_EXTRAS, null);
+        var ids = c && Array.isArray(c.ids) ? normalizarIdsExtras(c.ids) : EXTRAS_PADRAO.slice();
+        return { ligado: !!(c && c.ligado) && ids.length > 0, ids: ids };
+    }
+    function gravarConfigExtras(ligado, ids) {
+        var lista = normalizarIdsExtras(ids);
+        gravarGuardado(CH_EXTRAS, { ligado: !!ligado, ids: lista });
+        return configExtras();
+    }
+    function rotuloExtras(ids) {
+        return ids.length && ids.every(function (i) { return /memed/i.test(i); }) ? 'MEMED' : 'ocultas';
+    }
+
+    // Valores |id| a acrescentar neste formulário (vazio com a opção desligada).
+    // Se o Feegow já tiver um campo Permissoes com o mesmo valor (ex.: virou checkbox de verdade), vale o da tela.
+    function extrasParaForm(form) {
+        var c = configExtras();
+        if (!c.ligado || !form) return [];
+        return c.ids.map(function (id) { return '|' + id + '|'; }).filter(function (v) {
+            return !form.querySelector('input[name="Permissoes"][value="' + v + '"]:not([' + ATR_EXTRA + '])');
+        });
+    }
+
+    // Põe (ou tira) os campos ocultos. Idempotente: se já estão certos, não mexe no DOM (nada de laço com o observer).
+    function aplicarExtrasNoForm(form) {
+        if (!form) return 0;
+        var desejados = extrasParaForm(form);
+        var atuais = form.querySelectorAll('input[' + ATR_EXTRA + ']');
+        var iguais = atuais.length === desejados.length &&
+            Array.prototype.every.call(atuais, function (e, i) { return e.value === desejados[i] && e.parentNode === form; });
+        if (iguais) return desejados.length;
+        Array.prototype.forEach.call(atuais, function (e) { e.remove(); });
+        desejados.forEach(function (v) {
+            var props = { type: 'hidden', name: 'Permissoes', value: v };
+            props[ATR_EXTRA] = '1';
+            form.appendChild(el('input', props));
+        });
+        return desejados.length;
+    }
+
+    function formComExtras(f) { return !!(f && f.tagName === 'FORM' && FORMS_EXTRAS.indexOf(f.id) >= 0); }
+
+    // Submit original (fase de captura: roda antes do handler do Feegow e antes do POST da página).
+    document.addEventListener('submit', function (ev) {
+        if (formComExtras(ev.target)) aplicarExtrasNoForm(ev.target);
+    }, true);
+    // Clique no Salvar (para o caso de o Feegow salvar pelo onclick, sem evento submit).
+    document.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('button, input[type="submit"]') : null;
+        if (!b) return;
+        var f = b.form || b.closest('form');
+        if (!formComExtras(f)) return;
+        var tipo = String(b.getAttribute('type') || 'submit').toLowerCase();
+        if (tipo === 'submit' || /salvar/i.test(b.textContent || b.value || '')) aplicarExtrasNoForm(f);
+    }, true);
+
+    function textoDicaExtras(c) {
+        return c.ligado
+            ? 'Ao salvar as permissões (botão "Salvar permissões" do cadastro ou "Salvar" do Editar da regra), acrescenta ' + c.ids.length +
+              ' permissão(ões) oculta(s) que o Feegow não mostra na tela: ' + c.ids.join(', ') + '. Depois de salvar, a pessoa precisa sair e entrar no Feegow para o menu mudar. Clique para configurar.'
+            : 'Desligado: o Salvar do Feegow só manda os checkboxes da tela, e permissões ocultas (ex.: ' + c.ids.join(', ') + ') que a pessoa ou a regra tinham são apagadas. Clique para ligar.';
+    }
+
+    // Botão "Salvar permissões" original do cadastro (o submit do #frmPermissoes).
+    function botaoSalvarPermissoes(form) {
+        var cands = form.querySelectorAll('button, input[type="submit"]');
+        for (var i = 0; i < cands.length; i++) {
+            var b = cands[i];
+            if (b.closest('.' + CLASSE_GRUPO) || b.classList.contains(CLASSE_BTN)) continue;
+            var tipo = String(b.getAttribute('type') || 'submit').toLowerCase();
+            if (tipo === 'submit' && /salvar/i.test(b.textContent || b.value || '')) return b;
+        }
+        return null;
+    }
+
+    // Selo "+ MEMED" logo à esquerda do "Salvar permissões" original (é ele que leva as ocultas); clique abre a configuração.
+    // Sem o botão na tela, o selo vai para o cabeçalho, à esquerda do grupo de regras.
+    function injetarSeloExtras(form, heading) {
+        var selos = form.querySelectorAll('[data-hoc-extras]');
+        for (var i = 1; i < selos.length; i++) selos[i].remove();
+        var selo = selos[0];
+        if (!selo) {
+            injetarCSSRegras();
+            selo = el('span', { classe: 'hoc-extras-selo', 'data-hoc-extras': '1', role: 'button', tabindex: '0' });
+            selo.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); abrirConfigExtras(); });
+            selo.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirConfigExtras(); } });
+            var salvar = botaoSalvarPermissoes(form);
+            if (salvar && salvar.parentNode) {
+                var flutua = (window.getComputedStyle ? getComputedStyle(salvar).cssFloat : '') === 'right';
+                if (flutua) { selo.style.cssFloat = 'right'; salvar.parentNode.insertBefore(selo, salvar.nextSibling); }
+                else salvar.parentNode.insertBefore(selo, salvar);
+            } else {
+                var g = heading.querySelector('.' + CLASSE_GRUPO);
+                selo.style.cssFloat = 'right';
+                if (g && g.parentNode) g.parentNode.insertBefore(selo, g.nextSibling);
+                else heading.appendChild(selo);
+            }
+        }
+        atualizarSeloExtras(selo);
+    }
+
+    function atualizarSeloExtras(selo) {
+        if (selo && !selo.hasAttribute('data-hoc-extras')) selo = selo.querySelector('[data-hoc-extras]');
+        if (!selo) selo = document.querySelector('#frmPermissoes [data-hoc-extras]');
+        if (!selo) return;
+        var c = configExtras();
+        var chave = (c.ligado ? '1:' : '0:') + c.ids.join(',');
+        if (selo.getAttribute('data-hoc-chave') === chave) return;
+        selo.setAttribute('data-hoc-chave', chave);
+        selo.textContent = '';
+        selo.appendChild(el('i', { classe: c.ligado ? 'far fa-plus-circle' : 'far fa-circle' }));
+        selo.appendChild(document.createTextNode(c.ligado ? '+ ' + rotuloExtras(c.ids) + ' ativo (' + c.ids.length + ')' : '+ ' + rotuloExtras(c.ids) + ' desligado'));
+        selo.title = textoDicaExtras(c);
+        selo.classList.toggle('hoc-sem', !c.ligado);
+    }
+
+    // Modal "Editar" da regra: mantém os campos ocultos no formulário e mostra um selinho ao lado do Salvar.
+    function varrerModalRegra() {
+        var f = document.getElementById('FormEditaPermissoes');
+        if (!f) return;
+        aplicarExtrasNoForm(f);
+        var c = configExtras();
+        var mini = f.querySelector('.hoc-extras-mini');
+        if (!mini) {
+            injetarCSSRegras();
+            mini = el('span', { classe: 'hoc-extras-mini' });
+            var salvar = f.querySelector('button[type="submit"], input[type="submit"]') ||
+                Array.prototype.filter.call(f.querySelectorAll('button'), function (b) { return /salvar/i.test(b.textContent); })[0];
+            if (salvar && salvar.parentNode) salvar.parentNode.insertBefore(mini, salvar);
+            else f.appendChild(mini);
+        }
+        var chave = (c.ligado ? '1:' : '0:') + c.ids.join(',');
+        if (mini.getAttribute('data-hoc-chave') === chave) return;
+        mini.setAttribute('data-hoc-chave', chave);
+        mini.textContent = c.ligado ? '+ ' + rotuloExtras(c.ids) + ' (' + c.ids.length + ')' : '+ ' + rotuloExtras(c.ids) + ' desligado';
+        mini.title = textoDicaExtras(c).replace(' Clique para configurar.', ' Configure pelo selo "+ ' + rotuloExtras(c.ids) + '" ao lado do "Salvar permissões" da aba Permissões do cadastro.').replace(' Clique para ligar.', ' Ligue pelo selo ao lado do "Salvar permissões" da aba Permissões do cadastro.');
+        mini.classList.toggle('hoc-sem', !c.ligado);
+    }
+
+    // Linha que as janelas de restauração mostram antes de gravar.
+    function notaExtrasAoGravar() {
+        var c = configExtras();
+        return c.ligado
+            ? el('p', { classe: 'hoc-rg-novas', estilo: 'font-size:12px', texto: '+ ' + rotuloExtras(c.ids) + ' ativo: a gravação também leva as permissões ocultas ' + c.ids.join(', ') + ' (não aparecem na tela nem na conferência).' })
+            : el('p', { estilo: 'font-size:12px;color:#8a4b00', texto: 'Permissões ocultas (+ ' + rotuloExtras(c.ids) + ') desligadas: se a regra tiver alguma (ex.: ' + c.ids.join(', ') + '), a gravação a remove, como o Salvar do próprio Feegow.' });
+    }
+
+    function abrirConfigExtras() {
+        var c = configExtras();
+        var j = abrirJanela('Permissões ocultas extras (+ ' + rotuloExtras(c.ids) + ')');
+        j.corpo.appendChild(el('p', { texto: 'O Feegow tem permissões que não aparecem como caixinha na tela, mas que o servidor aceita (ex.: memedV = "Memed (Visualizar)" e relatoriosprescricoesmemedV = "Prescrições Memed (Visualizar)"). Como o Salvar do Feegow só manda as caixinhas da tela, salvar sem elas as apaga.' }));
+        j.corpo.appendChild(el('p', { texto: 'Ligado, o módulo acrescenta estas permissões quando você clica no "Salvar permissões" original do cadastro, no "Salvar" do Editar de uma regra predefinida e no Restaurar uma/todas. Ligar não grava nada sozinho. Vale só neste navegador.' }));
+        var cb = el('input', { type: 'checkbox' });
+        cb.checked = c.ligado;
+        var ids = el('input', { type: 'text', value: c.ids.join(', '), placeholder: EXTRAS_PADRAO.join(', ') });
+        j.corpo.appendChild(el('label', { classe: 'hoc-rg-opcao' }, [cb, ' Ligado: acrescentar as permissões ocultas ao salvar']));
+        j.corpo.appendChild(el('label', { classe: 'hoc-rg-campo' }, ['Permissões (ids separados por vírgula, sem as barras)', ids]));
+        j.corpo.appendChild(el('div', { classe: 'hoc-rg-aviso', texto: 'Use só ids conferidos no Histórico de Ações (aparecem como "+ Nome ( Visualizar )" depois de salvar). Id inválido o servidor ignora (ex.: relatoriospedidoexamesmemedV). Depois de salvar as permissões, a pessoa precisa sair e entrar no Feegow para o menu mudar.' }));
+        j.botao('Cancelar', 'btn-default', function () { j.fechar(); });
+        j.botao('Restaurar padrão', 'btn-default', function () { ids.value = EXTRAS_PADRAO.join(', '); });
+        j.botao('Salvar', 'btn-primary', function () {
+            var lista = normalizarIdsExtras(ids.value);
+            if (cb.checked && !lista.length) { aviso('Informe pelo menos um id válido.', 'erro', 5000); return; }
+            var nova = gravarConfigExtras(cb.checked, lista);
+            j.fechar();
+            atualizarSeloExtras(null);
+            varrerModalRegra();
+            aviso(nova.ligado ? '✔ + ' + rotuloExtras(nova.ids) + ' ativo: ' + nova.ids.join(', ') + '. Vale no próximo Salvar.' : '+ ' + rotuloExtras(nova.ids) + ' desligado.', nova.ligado ? 'ok' : '', 6000);
+        });
+        ids.focus();
     }
 
     var agendado = null;
     function agendar() {
         if (agendado) return;
-        agendado = setTimeout(function () { agendado = null; varrer(); }, 200);
+        agendado = setTimeout(function () { agendado = null; varrer(); varrerModalRegra(); }, 200);
     }
 
     // Exposto só para a prévia/testes locais.
@@ -2377,10 +2624,13 @@
         config: REGRAS, listarRegras: listarRegras, lerRegraAgora: lerRegraAgora, analisarHtmlRegra: analisarHtmlRegra,
         montarCorpo: montarCorpo, diffRegra: diffRegra, calcularAlvo: calcularAlvo, conferir: conferir,
         normalizarBackup: normalizarBackup, compactar: compactar, montarArquivoBackup: montarArquivoBackup,
-        ultimoBackup: ultimoBackup, estadoTrava: estadoTrava, gravarEConferir: gravarEConferir,
+        ultimoBackup: ultimoBackup, estadoTrava: estadoTrava, gravarEConferir: gravarEConferir, atualizarSeloRegra: atualizarSeloRegra,
+        configExtras: configExtras, gravarConfigExtras: gravarConfigExtras, normalizarIdsExtras: normalizarIdsExtras,
+        extrasParaForm: extrasParaForm, aplicarExtrasNoForm: aplicarExtrasNoForm, varrerModalRegra: varrerModalRegra, abrirConfigExtras: abrirConfigExtras,
         capturarDownload: null
     };
 
     varrer();
+    varrerModalRegra();
     new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true });
 })();

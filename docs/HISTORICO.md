@@ -12,10 +12,21 @@
 | Propostas HOC Derma | 1.4.10 |
 | HOC Gastos para Excel | 1.1.0 |
 | HOC Copiar Registro Cirúrgico | 1.1.0 |
-| HOC Reaplicar Permissões | 1.8.0 |
+| HOC Reaplicar Permissões | 1.10.0 |
 | HOC Pedido OCI / APAC / AIH (genérico) | 1.0.0 |
 
 ---
+
+### Reaplicar Permissões 1.9.0 e 1.10.0 (07/12/2026): selo "Regra atual" e opção "+ MEMED"
+
+- **1.9.0:** na aba Permissões do cadastro (funcionário e profissional), à esquerda do **Backup das regras**, aparece o selo verde **Regra atual: <nome>** (a regra com ✓ verde), ou o cinza **Sem regra aplicada**. Só leitura.
+- **1.10.0, permissões ocultas extras ("+ MEMED"):** o Feegow aceita permissões que não aparecem como caixinha na tela (`memedV` = "Memed (Visualizar)" e `relatoriosprescricoesmemedV` = "Prescrições Memed (Visualizar)", provadas no Histórico de Ações). O Salvar do Feegow só manda as caixinhas, por isso salvar **apaga** essas permissões. Com a opção ligada, o módulo acrescenta `<input type="hidden" name="Permissoes" value="|id|">`:
+  - no **Salvar permissões** original do cadastro, no `submit` (o POST normal da página; Ajax, `fetch` e iframe não gravam);
+  - no **Salvar** do **Editar** de uma regra predefinida (`#FormEditaPermissoes`, salvo por `$.post(saveEditaPermissoes.asp, serialize())`);
+  - no **Restaurar uma/todas** (`montarCorpo`).
+- Selo **+ MEMED desligado / + MEMED ativo (2)** logo à esquerda do Salvar permissões. O clique abre a configuração (ligar e editar a lista de ids). A opção **vem desligada** e vale por navegador. Ao lado do Salvar do modal da regra aparece o selinho **+ MEMED (2)**. Nunca há repetidos, e um id que já for caixinha na tela não é acrescentado.
+- **Backup e Comparar:** como as ocultas não aparecem na tela, elas não são lidas nem comparadas (sem diferença falsa). O backup registra só a opção (`extrasOcultos`). O **Restaurar** as mantém com a opção ligada, e a prévia avisa quando está desligada. O **Reaplicar** não muda: aplicar uma regra leva o que ela tem gravado, então a regra precisa ser salva com o MEMED antes.
+- Suite e Core não mudam: a configuração fica no próprio módulo, sem item novo na engrenagem.
 
 ### Suite 4.9.21.2 (02/12/2026): a Suite parava quando a página já abria com aviso do Feegow
 - **Causa:** ao fechar um aviso amarelo ou azul já presente na tela, a rotina chamava `log()` antes de `debugMode` existir (`ReferenceError`) e a Suite inteira parava. Acontecia sempre nos pacientes com esse aviso.

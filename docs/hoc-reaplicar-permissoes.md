@@ -2,7 +2,7 @@
 
 [Voltar ao README](../README.md)
 
-**Versão atual: 1.8.0** · arquivo [`hoc-reaplicar-permissoes.user.js`](../hoc-reaplicar-permissoes.user.js)
+**Versão atual: 1.10.0** · arquivo [`hoc-reaplicar-permissoes.user.js`](../hoc-reaplicar-permissoes.user.js)
 
 ## Instalação
 
@@ -19,6 +19,43 @@ No cadastro de funcionário (`?P=Funcionarios&Pers=1&I=<número>`, com `P` em qu
 - **Reaplicar**: o script clica no próprio botão **Aplicar** da regra na tabela *"Você também pode aplicar uma das regras predefinidas abaixo"*. É o mesmo caminho do clique manual (`permissoesAcao` e o token da própria página); o script não monta pedido nem copia token.
 - **Aviso**: mostra "Reaplicando..." e, quando o Feegow recarrega as permissões, "✔ Regra '<regra>' reaplicada." (a Suite costuma esconder o aviso flutuante "Regra aplicada." do Feegow, por isso há um aviso próprio).
 - **Sem regra marcada** (nenhuma linha com o check verde): o botão fica desabilitado (mesmo texto, esmaecido), com a dica "Nenhuma regra aplicada a este funcionário".
+
+## Selo "Regra atual" (1.9.0)
+
+À esquerda do **Backup das regras** aparece um selo verde **Regra atual: <nome>** com a regra marcada (✓ verde) do cadastro aberto, ou um selo cinza **Sem regra aplicada**. Só leitura: acompanha a troca de regra e a recarga da aba (o `MutationObserver` atualiza o texto só quando a regra muda). A dica repete o nome. Função `atualizarSeloRegra(g)`.
+
+## Permissões ocultas extras: "+ MEMED" (1.10.0)
+
+O Feegow tem permissões que **não aparecem como caixinha** na tela, mas que o servidor aceita. Isso foi provado no Histórico de Ações, que mostrou "+ Memed ( Visualizar )" e "+ Prescrições Memed ( Visualizar )" depois de um salvamento com esses valores. Os ids válidos são `memedV` e `relatoriosprescricoesmemedV`. O id `relatoriospedidoexamesmemedV` é inválido, e o servidor o ignora.
+
+O problema: o Salvar do Feegow só manda as caixinhas da tela. **Salvar sem as ocultas as apaga**, tanto na pessoa quanto na regra.
+
+### Como usar
+- Na aba **Permissões** do cadastro (funcionário ou profissional), logo à esquerda do botão original **Salvar permissões**, fica o selo **+ MEMED desligado** (cinza). Clique nele para abrir a configuração:
+  - **Ligado**: acrescenta as permissões ocultas ao salvar;
+  - **Permissões**: ids separados por vírgula, sem as barras. O padrão é `memedV, relatoriosprescricoesmemedV`, e o botão **Restaurar padrão** volta para ele.
+- Ligado, o selo fica azul: **+ MEMED ativo (2)**. A dica lista os ids. Se a lista tiver um id sem "memed", o selo diz "+ ocultas".
+- **Vem desligado** e vale **só no navegador** em que foi ligado (pela Suite, no armazenamento do Tampermonkey; no avulso, no `localStorage`; chave `hoc_perm_extras_ocultas`). Ligar não grava nada no Feegow.
+- Depois de salvar, a pessoa precisa **sair e entrar** no Feegow para o menu mudar.
+
+### Onde as ocultas entram (com a opção ligada)
+| Salvamento | Como o Feegow salva | O que o módulo faz |
+| :--- | :--- | :--- |
+| **Salvar permissões** do cadastro (`#frmPermissoes`) | POST normal da página (navegação). Ajax para `ajxContent.asp?P=Salvar`, `fetch` e submit por iframe **não gravam**. | No `submit` (fase de captura, antes do POST), tira as sobras e acrescenta `<input type="hidden" name="Permissoes" value="|id|">` uma vez por id. Também no clique do botão de submit. |
+| **Salvar** do **Editar** de uma regra predefinida (`editaRegra(N)` → modal com `#FormEditaPermissoes`) | `$.post("saveEditaPermissoes.asp?I=<regra>&T=<Funcionarios ou Profissionais>&PessoaID=<pessoa>", form.serialize())`. Os campos são os mesmos que o módulo já lê e grava no backup: `permissionProfileCsrf`, `Regra`, `Permissoes` repetido com `|id|`, `limitarecpag`, `limitarcontaspagar` e `OcultarLanctoParticular`. | Enquanto o modal está aberto, os campos ocultos ficam dentro do formulário, porque o `serialize()` do jQuery inclui campos ocultos. Isso vale para o Salvar por `submit` e também pelo `onclick`. Ao lado do Salvar aparece o selinho **+ MEMED (2)** (ou "desligado"). |
+| **Restaurar uma regra** / **Restaurar todas** | `saveEditaPermissoes.asp` (o mesmo corpo do modal) | `montarCorpo` acrescenta as ocultas no fim. A prévia avisa: "+ MEMED ativo: a gravação também leva..." ou, desligado, "se a regra tiver alguma, a gravação a remove, como o Salvar do próprio Feegow". |
+
+Regras comuns:
+- Os campos ficam marcados com `data-hoc-extra-oculta`. Antes de cada salvamento, os antigos saem, então nunca há repetidos, nem no segundo submit.
+- Se um id já existe como caixinha de verdade no formulário (por exemplo, se o Feegow passar a mostrá-lo), vale a caixinha da tela, e o id não é acrescentado.
+- Desligado, nada entra, e os campos que estavam no modal aberto saem na hora.
+- O módulo não tem um botão próprio de "Salvar + MEMED". Ele usa o Salvar original.
+
+### Backup, Comparar, Restaurar e Reaplicar
+- **Backup e Comparar:** a tela de edição da regra não mostra as ocultas, então elas **não são lidas** nem entram no universo da regra. Por isso não há diferença falsa no Comparar (a regra não "ganha" nem "perde" MEMED). O arquivo de backup registra só a opção do navegador (`extrasOcultos: {ligado, ids, nota}`), e não o que está gravado no Feegow.
+- **Restaurar:** com a opção ligada, as ocultas são **mantidas**, porque são reenviadas. A conferência continua valendo: as ocultas não entram no "esperado", já que a releitura não as mostra. Desligada, a restauração as remove, igual ao Salvar do Feegow, e a prévia avisa.
+- **Reaplicar regra atual / ♻️ / Reaplicar em todos:** não mudam. Aplicar uma regra copia, no servidor, tudo o que a regra tem, inclusive as ocultas. Para o MEMED chegar às pessoas pelo Reaplicar, **a regra precisa ter sido salva com o MEMED** antes. Para isso, abra **Editar** na regra e clique em **Salvar** com "+ MEMED ativo", ou restaure-a com a opção ligada.
+- Se o script avulso "MEMED" (o antigo, com `data-hg-extra`) ainda estiver instalado, desative-o para não mandar os ids duas vezes.
 
 ## Link direto para a aba (1.2.0)
 
@@ -110,7 +147,8 @@ Lê tudo de novo e mostra, por regra, o que ela **PERDEU**, o que **GANHOU**, as
 Começa **travado**. Clicar mostra as condições: último backup **COMPLETO (N/N)**, marcado como **revisado** (a própria janela permite marcar, com o nome de quem conferiu as regras críticas) e pelo menos **10 restaurações individuais conferidas** neste navegador. Liberado, ele lê tudo (e baixa esse estado como backup automático), mostra a prévia agregada, pede para digitar `RESTAURAR TODAS`, roda só no modo "repor o que falta", uma regra por vez, e **para no primeiro erro**.
 
 ### Testes feitos
-- Prévia local com Feegow simulado (`previa/previa_regras_permissoes.html`, fora do repo): 58 checagens (backup completo e incompleto, comparar, restaurar uma com e sem "Igual", financeiro só com opção, divergência em vermelho, regra mudando durante a prévia, trava e "Restaurar todas" parando no 1º erro).
+- Prévia local com Feegow simulado (`previa/previa_regras_permissoes.html`, fora do repo): 103 checagens desde a 1.10.0 (58 originais, mais 8 do selo da regra e 37 do + MEMED: submit do Salvar original com e sem a opção, sem repetidos no 2º submit, `requestSubmit`, Salvar do modal por `submit` e por `onclick`, Restaurar mantendo as ocultas e conferindo, Comparar sem diferença falsa, backup com `extrasOcultos`, lista editável e desligar). Os 58 originais cobrem backup completo e incompleto, comparar, restaurar uma com e sem "Igual", financeiro só com opção, divergência em vermelho, regra mudando durante a prévia, trava e "Restaurar todas" parando no 1º erro.
+- **+ MEMED (1.10.0) ainda não foi testado no Feegow real.** O que conferir: salvar as permissões de um cadastro de teste com "+ MEMED ativo" e ver no Histórico de Ações "+ Memed ( Visualizar )" e "+ Prescrições Memed ( Visualizar )". Depois, fazer o mesmo pelo Editar → Salvar de uma regra de teste e aplicá-la num cadastro de teste.
 - No Feegow real: backup 88/88 (~40 s), comparar (0 mudanças) e restaurar uma regra só numa regra de teste duplicada. Antes disso, um teste confirmou que salvar a regra **não altera** as permissões do funcionário cujo número vai na URL do salvar (página e histórico de permissões iguais antes e depois).
 
 ## Detalhes técnicos
@@ -121,6 +159,8 @@ Começa **travado**. Clicar mostra as condições: último backup **COMPLETO (N/
 
 ## Histórico
 
+- **1.10.0 (07/12/2026)**: opção **+ MEMED** (permissões ocultas extras, desligada por padrão, selo ao lado do "Salvar permissões"). Acrescenta `memedV` e `relatoriosprescricoesmemedV` (lista editável) ao Salvar permissões original, ao Salvar do Editar da regra e ao Restaurar. Backup e Comparar não acusam diferença falsa.
+- **1.9.0 (07/12/2026)**: selo **Regra atual: <nome>** (ou "Sem regra aplicada") à esquerda do Backup das regras.
 - **1.8.0 (26/11/2026)**: só em profissionais, a regra marcada "Permissão Médicos Padrão"/"Perfil Padrão" e o cadastro sem regra recebem a regra **MÉDICOS** ao reaplicar (lista de trocas editável na engrenagem; relatório mostra "→ MÉDICOS"). Funcionários não mudam.
 - **1.7.0 (26/11/2026)**: funciona também no cadastro e na lista de **profissionais** (profissional tem regras predefinidas, como funcionário; só muda `T=Profissionais`): Reaplicar regra atual, backup/comparar/restaurar, ♻️ por linha e Reaplicar em todos habilitado. Corrigido o link `&Aba=Permissoes` em profissionais (abria Procedimentos da Agenda por haver três links `#divPermissoes`).
 - **1.6.0 (26/11/2026)**: nas listas, mostra todos os cadastros de uma vez (sem páginas), com opção na engrenagem.
