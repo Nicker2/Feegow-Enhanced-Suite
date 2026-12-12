@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Propostas HOC Derma — Imprimir HOC Derma (Feegow)
 // @namespace    https://github.com/Nicker2
-// @version      1.4.10
+// @version      1.4.11
 // @description  Gera a proposta de tratamento da HOC Derma (imprimir ou salvar em PDF) a partir da proposta do prontuário no Feegow: botão "Imprimir HOC Derma", editor com prévia A4, descrição de cada procedimento dermatológico, investimento com os valores do Feegow (editáveis) e timbrado HOC Derma. Ao clicar, salva a proposta no Feegow (botão SALVAR) e abre a impressão. Na janela, "＋ Feegow" inclui um procedimento novo na proposta real, e quantidade, valores, descontos e acréscimos dos itens e o desconto total vão para o Feegow (com SALVAR); descrições e textos valem só para a impressão.
 // @author       Nicolas Bonza Cavalari Borges
 // @match        https://*.feegow.com/*
@@ -35,7 +35,7 @@ window.HOCDERMA_TIMBRADO = {
 };
 
 /* ============================================================================
- * Propostas HOC Derma: impressão personalizada (Feegow REAL), v1.4.10
+ * Propostas HOC Derma: impressão personalizada (Feegow REAL), v1.4.11
  *
  * Módulo no padrão da Feegow Enhanced Suite (IIFE, 'use strict', seções
  * numeradas, window.HOCDERMA_PROPOSTAS). Sem dependências: não usa jQuery.
@@ -212,6 +212,11 @@ window.HOCDERMA_TIMBRADO = {
  *     "Substituir os ajustes atuais?". Fontes do Google Fonts oficial (SIL OFL; licenças em
  *     assets/fontes/), subconjunto latino em woff2 base64 embutido (sem internet); a prévia e a
  *     impressão esperam as fontes carregarem (document.fonts) antes de paginar.
+ *
+ * v1.4.11 (12/12/2026)
+ *   - Nome no final da folha: automático = usuário logado no Feegow (quem está fazendo a proposta);
+ *     sem ele, o "Criado por" da proposta. Não usa mais o profissional (saía a Dra. Linda quando o
+ *     campo Profissional estava vazio). O nome fixado nas Configurações do PC continua valendo.
  *
  * v1.4.10 (26/11/2026)
  *   - Desconto total DIVIDIDO NOS ITENS: o campo "Desconto total (%)" do Feegow (que apaga os descontos por item e
@@ -1621,7 +1626,7 @@ window.HOCDERMA_TIMBRADO = {
    * 0. CONFIGURAÇÃO
    * ------------------------------------------------------------------------ */
 
-  const VERSAO = '1.4.10';
+  const VERSAO = '1.4.11';
   const ID_ROOT = 'hocderma-propostas-root';
   const ID_IFRAME = 'hocderma-propostas-print';
   const CLASSE_BOTAO = 'hocderma-prop-btn';
@@ -2029,7 +2034,7 @@ window.HOCDERMA_TIMBRADO = {
   /* --------------------------------------------------------------------------
    * 2.1.1 CONFIGURAÇÕES DO PC (v1.3.0): nome/cargo no fim da folha
    *       Gravadas no Tampermonkey daquele PC (GM_setValue). Nome vazio = automático
-   *       ("Criado por" da proposta no Feegow; sem ele, o profissional).
+   *       (usuário logado no Feegow; sem ele, o "Criado por" da proposta).
    * ------------------------------------------------------------------------ */
 
   const CFG_CHAVE = 'hoc_propostas_config';
@@ -2947,6 +2952,22 @@ window.HOCDERMA_TIMBRADO = {
     return '';
   }
 
+  // v1.4.11: usuário logado no Feegow. A página define o objeto userProperties no document, com o campo name;
+  // lê o objeto e, se o Tampermonkey não o enxergar (mundo isolado), o texto do <script> que o define.
+  function usuarioLogado() {
+    const docs = [document];
+    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow.document) docs.push(unsafeWindow.document); } catch (e) { /* noop */ } // eslint-disable-line no-undef
+    for (const d of docs) {
+      try { const n = d.userProperties && limpa(d.userProperties.name); if (n) return n; } catch (e) { /* noop */ }
+    }
+    for (const s of qa(document, 'script:not([src])')) {
+      const m = (s.textContent || '').match(/document\.userProperties\s*=\s*\{[\s\S]*?\bname\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/);
+      const n = m && limpa((m[1] || m[2] || '').replace(/\\(.)/g, '$1'));
+      if (n) return n;
+    }
+    return '';
+  }
+
   // Quem criou a proposta: o Feegow mostra "Criado por NOME" em div#ListaPropostas (tab-pane).
   function criadoPorDaProposta(form) {
     const alvos = [document.getElementById('ListaPropostas'), form];
@@ -3139,7 +3160,7 @@ window.HOCDERMA_TIMBRADO = {
       totalFeegow,
       validadeDias: CONFIG.textos.validadeDias,
       // a forma de pagamento do Feegow costuma já trazer "PROPOSTA VÁLIDA POR X DIAS"
-      criadoPorAuto: criadoPorDaProposta(form),
+      criadoPorAuto: usuarioLogado() || criadoPorDaProposta(form), // v1.4.11
       tituloDescricoes: CONFIG.textos.tituloDescricoes
     };
     // opções do modal (validade, colunas, assinatura, tabela, total, descrições): lembradas
@@ -3524,7 +3545,7 @@ window.HOCDERMA_TIMBRADO = {
     fecharConfig();
     const cfg = lerConfig();
     const p = S.dados ? Object.assign(lerPrefs(), S.dados) : lerPrefs();
-    const auto = S.dados ? limpa(S.dados.criadoPorAuto || S.dados.profissional) : '';
+    const auto = S.dados ? limpa(S.dados.criadoPorAuto) : usuarioLogado();
     const box = document.createElement('div');
     box.className = 'cfg-fundo';
     box.setAttribute('data-config', '');
@@ -3534,7 +3555,7 @@ window.HOCDERMA_TIMBRADO = {
         <div class="cfg-corpo">
           <label>Nome que aparece no final da folha
             <input data-cfg="nomeFinal" value="${esc(cfg.nomeFinal)}" placeholder="${esc(auto ? 'automático: ' + auto : 'automático')}">
-            <span class="dica">Vazio = automático: quem criou a proposta no Feegow ("Criado por"); sem isso, o profissional.</span></label>
+            <span class="dica">Vazio = automático: o usuário logado no Feegow; sem isso, quem criou a proposta ("Criado por").</span></label>
           <label>Cargo / registro (opcional)
             <input data-cfg="cargoFinal" value="${esc(cfg.cargoFinal)}" placeholder="ex.: Consultora de estética"></label>
           <div class="cfg-ops">
@@ -4089,7 +4110,7 @@ window.HOCDERMA_TIMBRADO = {
                 <label>Data<input data-k="data"></label>
                 <label class="l2">Profissional<input data-k="profissional"><span class="dica" data-prof-info></span></label>
                 <label class="l2">Título da folha<input data-k="titulo"></label>
-                <label class="l2">Nome no final da folha (quem fez a proposta)<input data-k="criadoPor" placeholder="${esc(dados.criadoPorAuto || dados.profissional || 'automático')}"></label>
+                <label class="l2">Nome no final da folha (quem fez a proposta)<input data-k="criadoPor" placeholder="${esc(dados.criadoPorAuto || 'automático')}"></label>
                 <label class="l2">Cargo / registro (opcional)<input data-k="cargoFinal" placeholder="ex.: Consultora de estética"></label>
               </div>
               <h3><input data-k="tituloItens" title="Título da seção de itens"></h3>
@@ -5309,8 +5330,9 @@ window.HOCDERMA_TIMBRADO = {
             </div>
           </div>` : '';
     // v1.2.2: ordem fixa: descrições → "Outros itens" → tabela (se visível) → outras despesas → TOTAL → finais
-    // v1.3.0: quem gerou a proposta (config do PC > "Criado por" do Feegow > profissional) + cargo
-    const nomeFim = limpa(d.criadoPor) || limpa(d.profissional);
+    // v1.3.0: quem gerou a proposta + cargo. v1.4.11: campo da janela/config do PC > usuário logado >
+    // "Criado por" do Feegow. Nunca o profissional.
+    const nomeFim = limpa(d.criadoPor) || limpa(d.criadoPorAuto);
     const cargoFim = limpa(d.cargoFinal);
 
     const cabHtml = tb.cab

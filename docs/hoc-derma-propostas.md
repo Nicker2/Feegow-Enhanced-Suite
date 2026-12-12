@@ -1,6 +1,6 @@
 # Propostas HOC Derma (userscript do Feegow)
 
-**Versão atual: 1.4.10** · arquivo [`hoc-derma-propostas.user.js`](../hoc-derma-propostas.user.js)
+**Versão atual: 1.4.11** · arquivo [`hoc-derma-propostas.user.js`](../hoc-derma-propostas.user.js)
 
 **[Instalar no Tampermonkey](https://raw.githubusercontent.com/Nicker2/Feegow-Enhanced-Suite/main/hoc-derma-propostas.user.js)**
 
@@ -99,7 +99,7 @@ Para checar a versão publicada, abra o arquivo [`hoc-derma-propostas.meta.js`](
 ### Dados da folha
 - **Paciente**, com o **Formato do nome**: "NOME SOBRENOME" converte "SOBRENOME, NOME" do Feegow, e "Como no Feegow" mantém o texto original.
 - **Data**, **Profissional** e **Título da folha** (padrão: "PROPOSTA DE TRATAMENTO").
-- **Nome no final da folha (quem fez a proposta)**: vazio = automático. O automático é o "Criado por" da proposta no Feegow; se não houver, o profissional. **Cargo / registro** é opcional.
+- **Nome no final da folha (quem fez a proposta)**: vazio = automático. O automático é o usuário logado no Feegow; se não houver, o "Criado por" da proposta. **Cargo / registro** é opcional.
 
 ### Itens e valores
 - Tabela com descrição, quantidade, valor unitário, desconto (R$ ou %), acréscimo e total da linha, já preenchida com os **valores do Feegow**. Dá para editar, adicionar linha (**+ Adicionar linha**) e remover.
@@ -169,7 +169,7 @@ Há dois jeitos de abrir:
 
 | Campo | O que faz |
 |---|---|
-| **Nome que aparece no final da folha** | Fixa um nome, por exemplo o da consultora. Vazio = automático ("Criado por" da proposta no Feegow; sem ele, o profissional). |
+| **Nome que aparece no final da folha** | Fixa um nome, por exemplo o da consultora. Vazio = automático (usuário logado no Feegow; sem ele, o "Criado por" da proposta). |
 | **Cargo / registro (opcional)** | Aparece embaixo do nome (ex.: "Consultora de estética"). |
 | **Mostrar tabela de itens** | Padrão: desligado. |
 | **Mostrar total** | Padrão: ligado. |
@@ -272,6 +272,7 @@ Para diagnóstico técnico, as mensagens no console do navegador (F12) usam o pr
 
 | Versão | Data | Mudanças |
 |---|---|---|
+| **1.4.11** | 12/12/2026 | **Nome no final da folha = usuário logado no Feegow** (sem ele, o "Criado por" da proposta). Não usa mais o profissional. |
 | **1.4.10** | 26/11/2026 | **Desconto total dividido nos itens**: o campo "Desconto total (%)" do Feegow fica em 0; o script calcula o desconto de cada item em R$ (proporcional ao valor, sobra de centavos no maior item, cortesia de fora) para o total do Feegow ficar igual ao do documento, recalcula uma vez, confere (tolerância zero) e salva; se divergir, não salva e avisa com os dois valores e o detalhe por item. |
 | **1.4.9** | 26/11/2026 | **Profissional com CRM e RQE** na folha ("DRA. NOME · CRM nº/UF · RQE nº"), lidos em tempo de execução do cadastro do Feegow (página do profissional, mesma origem, sem token; nada gravado no script); padrão: Dra. Linda; o que faltar no cadastro não é inventado e a janela avisa. **Desconto total** do editor (a partir da 1.4.10, dividido nos itens) e **salva a proposta** só se o total do Feegow ficar igual ao do documento (aviso verde "Desconto salvo na proposta do Feegow"; se divergir, não salva e avisa em vermelho com os dois valores); opção na engrenagem, ligada por padrão. |
 | **1.4.8** | 26/11/2026 | **Valor atual do Feegow** lido na hora (campo Valor da página do procedimento; cache por sessão) quando o item está sem valor e o script também; ordem: proposta > investimento do script > valor atual > tabela embutida. Gerenciar descrições: **busca no Feegow** (sir.asp, 250 ms) com status tem/sem descrição, Criar/Editar; **Inserir na proposta** (`itens('S','I',id)`, múltipla, sem salvar). |

@@ -9,7 +9,7 @@
 | Core | 1.2.8.0 |
 | Suite principal | 4.9.21.3 |
 | PDF HOC Derma (Timbrador) | 3.1.0 |
-| Propostas HOC Derma | 1.4.10 |
+| Propostas HOC Derma | 1.4.11 |
 | HOC Gastos para Excel | 1.1.0 |
 | HOC Copiar Registro Cirúrgico | 1.1.0 |
 | HOC Reaplicar Permissões | 1.12.0 |
@@ -186,6 +186,12 @@ Vale **só para profissionais** (página, ♻️ por linha e "♻️ Reaplicar e
 - O Feegow trocou a tela de login por uma nova, em duas etapas (e-mail → Continuar → senha → Entrar), e o recurso de entrada com sessão ocupada tinha parado de funcionar. Agora ele funciona nas duas telas, a nova e a antiga.
 - Tenta entrar de novo a cada 1,5 s, por cerca de 1 minuto. Se não conseguir, devolve a senha no campo para tentar na mão.
 - **Senha errada é avisada na hora**: a Suite para e não fica tentando à toa.
+
+### Propostas 1.4.11 (12/12/2026): nome de quem está fazendo a proposta
+
+- O nome no final da folha agora é o do **usuário logado no Feegow**. Sem ele, vale o "Criado por" da proposta.
+- O final da folha **não usa mais o profissional**. Com o campo Profissional vazio, saía a médica padrão, mesmo em proposta de outro médico.
+- O nome digitado na janela ou fixado nas Configurações do PC continua valendo.
 
 ### Propostas 1.4.10 (26/11/2026): desconto total dividido nos itens
 
