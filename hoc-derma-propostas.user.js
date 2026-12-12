@@ -215,7 +215,8 @@ window.HOCDERMA_TIMBRADO = {
  *
  * v1.4.11 (12/12/2026)
  *   - Nome no final da folha: automático = usuário logado no Feegow (quem está fazendo a proposta);
- *     sem ele, o "Criado por" da proposta. Não usa mais o profissional (saía a Dra. Linda quando o
+ *     se a página não trouxer o nome, lê a página principal do Feegow (fetch, só leitura); sem ele, o
+ *     "Criado por" da proposta. Não usa mais o profissional (saía a Dra. Linda quando o
  *     campo Profissional estava vazio). O nome fixado nas Configurações do PC continua valendo.
  *
  * v1.4.10 (26/11/2026)
@@ -2960,12 +2961,50 @@ window.HOCDERMA_TIMBRADO = {
     for (const d of docs) {
       try { const n = d.userProperties && limpa(d.userProperties.name); if (n) return n; } catch (e) { /* noop */ }
     }
-    for (const s of qa(document, 'script:not([src])')) {
+    return nomeNosScripts(document);
+  }
+  function nomeNosScripts(doc) {
+    for (const s of qa(doc, 'script:not([src])')) {
       const m = (s.textContent || '').match(/document\.userProperties\s*=\s*\{[\s\S]*?\bname\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/);
       const n = m && limpa((m[1] || m[2] || '').replace(/\\(.)/g, '$1'));
       if (n) return n;
     }
     return '';
+  }
+
+  // v1.4.11: reserva. Se a página aberta não trouxer o usuário, lê a página principal do Feegow com a mesma
+  // sessão (só leitura, documento inerte). Nunca rejeita: sem resposta em 3 s ou com erro, devolve ''.
+  let buscaUsuario = null;
+  function buscarUsuarioLogado() {
+    if (buscaUsuario) return buscaUsuario;
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 3000);
+    const busca = (async () => {
+      const x = await fetch(baseFeegow(), { credentials: 'same-origin', signal: ac.signal });
+      if (!x.ok) throw new Error('HTTP ' + x.status);
+      return nomeNosScripts(new DOMParser().parseFromString(await textoDaResposta(x), 'text/html'));
+    })().catch(() => '').then((n) => {
+      clearTimeout(t);
+      if (!n) buscaUsuario = null; // falhou: tenta de novo na próxima
+      return n;
+    });
+    buscaUsuario = busca;
+    return busca;
+  }
+  // Troca o nome automático da janela aberta; o digitado e o fixado no PC continuam valendo.
+  function completarUsuarioLogado(dados) {
+    if (usuarioLogado()) return Promise.resolve();
+    return buscarUsuarioLogado().then((n) => {
+      if (!n) return;
+      const antes = dados.criadoPorAuto;
+      dados.criadoPorAuto = n;
+      const trocar = !lerConfig().nomeFinal && limpa(dados.criadoPor) === limpa(antes);
+      if (trocar) dados.criadoPor = n;
+      if (S.dados !== dados || !S.shadow) return;
+      const el = S.shadow.querySelector('.janela [data-k="criadoPor"]');
+      if (el) { el.placeholder = n; if (trocar) el.value = n; }
+      atualizar(false);
+    }).catch(() => { /* a impressão segue com o nome que já havia */ });
   }
 
   // Quem criou a proposta: o Feegow mostra "Criado por NOME" em div#ListaPropostas (tab-pane).
@@ -4170,6 +4209,7 @@ window.HOCDERMA_TIMBRADO = {
           </div>
         </div>
       </div>`;
+    dados._usuarioPronto = completarUsuarioLogado(dados); // v1.4.11
     S.modoFontes = false;
     sh.querySelector('.form').insertAdjacentHTML('afterbegin', '<div class="fontes" data-fontes hidden></div>');
     vigiarPrevia();
@@ -5330,7 +5370,7 @@ window.HOCDERMA_TIMBRADO = {
             </div>
           </div>` : '';
     // v1.2.2: ordem fixa: descrições → "Outros itens" → tabela (se visível) → outras despesas → TOTAL → finais
-    // v1.3.0: quem gerou a proposta + cargo. v1.4.11: campo da janela/config do PC > usuário logado >
+    // v1.3.0: quem gerou a proposta + cargo. v1.4.11: campo da janela/config do PC > usuário logado (página ou fetch) >
     // "Criado por" do Feegow. Nunca o profissional.
     const nomeFim = limpa(d.criadoPor) || limpa(d.criadoPorAuto);
     const cargoFim = limpa(d.cargoFinal);
@@ -5661,7 +5701,8 @@ window.HOCDERMA_TIMBRADO = {
   function imprimir(dados) {
     // v1.4.8: dispara a leitura dos valores atuais (se faltar) e espera um pouco antes de montar a folha
     try { montarHtmlImpressao(dados); } catch (e) { /* só para disparar as leituras */ }
-    aguardarValoresAtuais(3500).then(() => imprimirAgora(dados));
+    // v1.4.11: e o nome de quem está logado, se ainda estiver sendo buscado
+    Promise.all([aguardarValoresAtuais(3500), dados._usuarioPronto]).then(() => imprimirAgora(dados));
   }
   function imprimirAgora(dados) {
     const html = montarHtmlImpressao(dados);

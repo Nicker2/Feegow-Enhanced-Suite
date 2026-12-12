@@ -189,7 +189,7 @@ Vale **só para profissionais** (página, ♻️ por linha e "♻️ Reaplicar e
 
 ### Propostas 1.4.11 (12/12/2026): nome de quem está fazendo a proposta
 
-- O nome no final da folha agora é o do **usuário logado no Feegow**. Sem ele, vale o "Criado por" da proposta.
+- O nome no final da folha agora é o do **usuário logado no Feegow**. Se a página aberta não trouxer o nome, o script o lê da página principal do Feegow. Sem ele, vale o "Criado por" da proposta.
 - O final da folha **não usa mais o profissional**. Com o campo Profissional vazio, saía a médica padrão, mesmo em proposta de outro médico.
 - O nome digitado na janela ou fixado nas Configurações do PC continua valendo.
 
